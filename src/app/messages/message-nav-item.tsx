@@ -12,7 +12,8 @@ export function MessageNavItem({ selected }: { selected: boolean }) {
         let alive = true
         const supabase = createClient()
         async function updateCount() {
-            const { data: { user } } = await supabase.auth.getUser()
+            const { data: { session } } = await supabase.auth.getSession()
+            const user = session?.user
             if (!user) return
             const [{ data: unreadMessages }, { data: mutedChats }] = await Promise.all([
                 supabase.from('riff_messages').select('conversation_id').eq('recipient_id', user.id).is('read_at', null),
@@ -26,7 +27,8 @@ export function MessageNavItem({ selected }: { selected: boolean }) {
         const onUpdate = () => void updateCount()
         window.addEventListener('riff:messages-updated', onUpdate)
         let channel: ReturnType<typeof supabase.channel> | undefined
-        void supabase.auth.getUser().then(({ data: { user } }) => {
+        void supabase.auth.getSession().then(({ data: { session } }) => {
+            const user = session?.user
             if (!alive || !user) return
             channel = supabase.channel(`riff-message-count-${user.id}`)
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'riff_messages', filter: `recipient_id=eq.${user.id}` }, onUpdate)

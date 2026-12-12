@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { BottomNavigation } from '@/app/bottom-navigation'
 import { RiffPosts, RiffReadOnlyPosts } from '@/app/riffs/riff-tree'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 import type { RiffAttachment, RiffAuthor, RiffRecord } from '@/lib/riffs/types'
 import { Icon } from '@/components/icon'
 import { Card } from '@/components/ui/card'
@@ -34,7 +34,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
     const page = Number.isInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 1000) : 1
     const pageSize = 20
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const user = await getCurrentUser(supabase)
 
     let posts: RiffRecord[] = []
     let authors: RiffAuthor[] = []

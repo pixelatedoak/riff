@@ -35,7 +35,7 @@ export function RiffPostBody({ post, author, branchCount, compact, attachments, 
                 </span>
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                     {author?.username ? (
-                        <Link href={`/u/${encodeURIComponent(author.username)}`} className="truncate text-sm font-medium text-zinc-200 hover:text-riff-accent-hover">{author.full_name || `@${author.username}`}</Link>
+                        <Link href={`/u/${encodeURIComponent(author.username)}`} prefetch={false} className="truncate text-sm font-medium text-zinc-200 hover:text-riff-accent-hover">{author.full_name || `@${author.username}`}</Link>
                     ) : <span className="truncate text-sm font-medium text-zinc-200">{author?.full_name || `Riff user ${post.author_id.slice(0, 6)}`}</span>}
                     {showFollow && <RiffFollowButton authorId={post.author_id} />}
                     <span className="text-zinc-700">·</span>
@@ -47,7 +47,7 @@ export function RiffPostBody({ post, author, branchCount, compact, attachments, 
             {showOriginalQuote && post.parent_riff_id && !post.deleted_at && <RiffOriginalQuote parentId={post.parent_riff_id} />}
             {post.deleted_at ? <p className={`mt-4 italic text-zinc-500 ${compact ? 'text-sm leading-6' : 'text-[15px] leading-7'}`}>This Riff was deleted.</p> : <RiffContent content={post.content} className={compact ? 'mt-2 text-sm' : 'mt-4 text-[15px]'} />}
             {!post.deleted_at && <RiffAttachments attachments={attachments} />}
-            {showBranchInvite && !post.deleted_at && post.kind === 'riff' && post.allow_branches !== false && <Link href={`/create?parent=${post.id}`} aria-label="Add a branch" title="Add a branch to this Riff" className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-full border border-riff-accent/25 bg-riff-accent/[0.06] px-3.5 text-xs font-medium text-riff-accent-soft transition hover:border-riff-accent/45 hover:bg-riff-accent/[0.1]">
+            {showBranchInvite && !post.deleted_at && post.kind === 'riff' && post.allow_branches !== false && <Link href={`/create?parent=${post.id}`} prefetch={false} aria-label="Add a branch" title="Add a branch to this Riff" className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-full border border-riff-accent/25 bg-riff-accent/[0.06] px-3.5 text-xs font-medium text-riff-accent-soft transition hover:border-riff-accent/45 hover:bg-riff-accent/[0.1]">
                 <Icon name="branch" size={14} />Branch
             </Link>}
             {branchCount > 0 && <div className="mt-3 text-xs text-riff-faint">{branchCount} {branchCount === 1 ? 'branch' : 'branches'}</div>}

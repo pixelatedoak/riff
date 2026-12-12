@@ -4,13 +4,13 @@ import { redirect } from 'next/navigation'
 import { BottomNavigation } from '@/app/bottom-navigation'
 import { AccountSettings } from '@/app/settings/account-settings'
 import { ThemePicker } from '@/app/settings/theme-picker'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 
 export const metadata: Metadata = { title: 'Account settings' }
 
 export default async function SettingsPage() {
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const user = await getCurrentUser(supabase)
     if (!user) redirect('/auth/login')
 
     return (

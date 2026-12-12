@@ -43,7 +43,7 @@ export default async function RiffThreadPage({ params, searchParams }: RiffPageP
     const { data: requested } = await supabase.from('riffs').select(riffColumns).eq('id', id).maybeSingle()
     if (!requested) notFound()
 
-    const [{ data: branchData }, { count: totalBranchCount }] = await Promise.all([
+    const [{ data: branchData }, { count: totalBranchCount }, { data: rootRecord }] = await Promise.all([
         supabase
         .from('riffs')
         .select(riffColumns)
@@ -54,9 +54,9 @@ export default async function RiffThreadPage({ params, searchParams }: RiffPageP
         .range(offset, offset + branchPageSize - 1),
         supabase.from('riffs').select('id', { count: 'exact', head: true })
             .eq('root_riff_id', requested.root_riff_id).not('parent_riff_id', 'is', null).is('deleted_at', null),
+        supabase.from('riffs').select(riffColumns).eq('id', requested.root_riff_id).maybeSingle(),
     ])
 
-    const { data: rootRecord } = await supabase.from('riffs').select(riffColumns).eq('id', requested.root_riff_id).maybeSingle()
     if (!rootRecord) notFound()
     const riffMap = new Map<string, RiffRecord>()
     riffMap.set(requested.id, requested as RiffRecord)

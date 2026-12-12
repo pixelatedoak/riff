@@ -3,11 +3,11 @@ import Image from 'next/image'
 import { notFound, redirect } from 'next/navigation'
 import { BottomNavigation } from '@/app/bottom-navigation'
 import { RiffComposer } from '@/app/create/riff-composer'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 
 export default async function CreateRiffPage({ searchParams }: { searchParams: Promise<{ parent?: string | string[] }> }) {
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const user = await getCurrentUser(supabase)
     if (!user) redirect('/auth/login')
 
     const params = await searchParams

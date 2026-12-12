@@ -251,18 +251,24 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
                 is_private: draft.is_private,
             }
 
-            const { error: saveError } = await supabase
+            const { data: savedProfile, error: saveError } = await supabase
                 .from('profiles')
-                .upsert({
-                    id: profile.id,
+                .update({
                     username: updatedProfile.username,
                     full_name: updatedProfile.full_name || null,
                     avatar_url: updatedProfile.avatar_url || null,
                     is_private: updatedProfile.is_private,
-                }, { onConflict: 'id' })
+                })
+                .eq('id', profile.id)
+                .select('id')
+                .maybeSingle()
 
             if (saveError) {
                 setError(saveError.code === '23505' ? 'That username is already taken.' : saveError.message)
+                return
+            }
+            if (!savedProfile) {
+                setError('Your profile could not be found. Reload and try again.')
                 return
             }
 

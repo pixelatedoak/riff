@@ -34,12 +34,18 @@ export function RiffSocialProvider({ riffIds, authorIds, parentIds = [], childre
         let active = true
         void (async () => {
             try {
-            const [{ data: { user } }, statsResult, originalResult] = await Promise.all([
-                supabase.auth.getUser(),
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+            if (sessionError) throw sessionError
+            const user = session?.user ?? null
+            const [statsResult, originalResult, followingResult] = await Promise.all([
                 riffIds.length ? supabase.rpc('get_riff_social_stats', { p_riff_ids: riffIds }) : Promise.resolve({ data: [], error: null }),
                 parentIds.length ? supabase.from('riffs').select('id, author_id, parent_riff_id, root_riff_id, kind, content, created_at, comments_enabled, allow_branches, deleted_at').in('id', [...new Set(parentIds)]).is('deleted_at', null) : Promise.resolve({ data: [], error: null }),
+                user && authorIds.length
+                    ? supabase.from('riff_follows').select('followed_id, status').eq('follower_id', user.id).eq('status', 'accepted').in('followed_id', authorIds.filter((id) => id !== user.id))
+                    : Promise.resolve({ data: [], error: null }),
             ])
             if (statsResult.error) throw statsResult.error
+            if (followingResult.error) throw followingResult.error
             if (!active) return
             setViewerId(user?.id ?? null)
             const stats: Record<string, SocialStats> = {}
@@ -66,14 +72,10 @@ export function RiffSocialProvider({ riffIds, authorIds, parentIds = [], childre
                 }
             } else if (active) setOriginalById({})
             if (user && authorIds.length) {
-                const { data, error } = await supabase.from('riff_follows').select('followed_id, status').eq('follower_id', user.id).eq('status', 'accepted').in('followed_id', authorIds.filter((id) => id !== user.id))
-                if (error) throw error
-                if (active) {
-                    const knownAuthors = authorIds.filter((id) => id !== user.id)
-                    const followingState = Object.fromEntries(knownAuthors.map((id) => [id, false]))
-                    for (const row of data ?? []) followingState[row.followed_id] = true
-                    setFollowingByAuthor(followingState)
-                }
+                const knownAuthors = authorIds.filter((id) => id !== user.id)
+                const followingState = Object.fromEntries(knownAuthors.map((id) => [id, false]))
+                for (const row of followingResult.data ?? []) followingState[row.followed_id] = true
+                setFollowingByAuthor(followingState)
             }
             } catch (error) {
                 if (active) setLoadErrorState({ key: requestKey, message: error instanceof Error ? error.message : 'Social features could not load. Run the Riff social upgrade SQL and retry.' })

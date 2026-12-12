@@ -204,12 +204,20 @@ create policy "Attachments follow Riff visibility" on public.riff_attachments
 
 alter table public.riff_comments enable row level security;
 drop policy if exists "Comments are publicly readable" on public.riff_comments;
+drop policy if exists "Comments follow Riff visibility" on public.riff_comments;
 create policy "Comments follow Riff visibility" on public.riff_comments
     for select to anon, authenticated
-    using (exists (select 1 from public.riffs r where r.id = riff_id));
+    using (
+        exists (
+            select 1 from public.riffs r
+             where r.id = riff_id
+               and public.can_view_profile(r.author_id)
+        )
+    );
 
 alter table public.riff_reposts enable row level security;
 drop policy if exists "Reposts are publicly readable" on public.riff_reposts;
+drop policy if exists "Reposts follow profile visibility" on public.riff_reposts;
 create policy "Reposts follow profile visibility" on public.riff_reposts
     for select to anon, authenticated
     using (public.can_view_profile(user_id));

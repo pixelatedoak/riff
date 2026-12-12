@@ -20,7 +20,30 @@ export async function proxy(request: NextRequest) {
             },
         }
     )
-    await supabase.auth.getUser()
+    const { data } = await supabase.auth.getClaims()
+    const claims = data?.claims
+    const path = request.nextUrl.pathname
+    const metadata = claims?.user_metadata
+    const onboardingRequired = metadata !== null
+        && typeof metadata === 'object'
+        && 'needs_onboarding' in metadata
+        && metadata.needs_onboarding === true
+    const isFileRequest = /\.[^/]+$/.test(path)
+    const isAllowedDuringOnboarding = isFileRequest
+        || path === '/onboarding'
+        || path === '/logout'
+        || path === '/auth'
+        || path.startsWith('/auth/')
+
+    if (onboardingRequired && !isAllowedDuringOnboarding) {
+        const destination = request.nextUrl.clone()
+        destination.pathname = '/onboarding'
+        destination.search = ''
+        const redirectResponse = NextResponse.redirect(destination)
+        for (const cookie of response.cookies.getAll()) redirectResponse.cookies.set(cookie)
+        return redirectResponse
+    }
+
     return response
 }
 

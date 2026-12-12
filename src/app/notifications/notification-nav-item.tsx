@@ -10,7 +10,8 @@ export function NotificationNavItem({ selected }: { selected: boolean }) {
 
     const refresh = useCallback(async () => {
         const supabase = createClient()
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { session } } = await supabase.auth.getSession()
+        const user = session?.user
         if (!user) { setCount(0); return }
         const { count: unread, error } = await supabase.from('riff_notifications').select('id', { count: 'exact', head: true }).eq('recipient_id', user.id).is('read_at', null)
         if (!error) setCount(unread ?? 0)

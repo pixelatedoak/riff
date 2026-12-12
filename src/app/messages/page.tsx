@@ -3,7 +3,7 @@ import { BottomNavigation } from '@/app/bottom-navigation'
 import { ConversationList } from '@/app/messages/conversation-list'
 import { NewMessage } from '@/app/messages/new-message'
 import { Icon } from '@/components/icon'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string }
 type Message = { id: string; conversation_id: string; sender_id: string; content: string | null; giphy_id: string | null; sticker_data: { label: string } | null; created_at: string; read_at: string | null }
@@ -16,7 +16,7 @@ function isMissingTable(error: { code?: string } | null) {
 
 export default async function MessagesPage() {
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const user = await getCurrentUser(supabase)
     if (!user) redirect('/auth/login')
 
     const [{ data: first, error: firstError }, { data: second, error: secondError }] = await Promise.all([

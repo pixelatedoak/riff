@@ -59,7 +59,7 @@ export default function LoginPage() {
         setLoading(true)
 
         try {
-            const { error } = await supabase.auth.signInWithPassword({
+            const { data, error } = await supabase.auth.signInWithPassword({
                 email: submittedEmail,
                 password: submittedPassword,
             })
@@ -70,7 +70,7 @@ export default function LoginPage() {
                 return
             }
 
-            router.replace('/')
+            router.replace(data.user.user_metadata?.needs_onboarding === true ? '/onboarding' : '/')
             router.refresh()
         } catch {
             setError('Could not reach the sign-in service. Check your connection and try again.')

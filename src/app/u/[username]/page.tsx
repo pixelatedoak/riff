@@ -5,7 +5,7 @@ import { ProfileSections } from '@/app/profile/profile-sections'
 import { FollowProfileButton } from '@/app/profile/follow-profile-button'
 import { FollowCounts } from '@/app/profile/follow-counts'
 import { MessageProfileButton } from '@/app/messages/message-profile-button'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 import type { RiffAuthor, RiffRecord } from '@/lib/riffs/types'
 import { Icon } from '@/components/icon'
 
@@ -33,8 +33,8 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
     if (!/^[a-z0-9_]{3,24}$/.test(normalizedUsername)) notFound()
 
     const supabase = await createClient()
-    const [{ data: { user } }, { data: profileData }] = await Promise.all([
-        supabase.auth.getUser(),
+    const [user, { data: profileData }] = await Promise.all([
+        getCurrentUser(supabase),
         supabase
             .from('profiles')
             .select('id, username, full_name, avatar_url, is_private')

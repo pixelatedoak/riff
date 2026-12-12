@@ -108,12 +108,32 @@ export function RiffAttachments({ attachments }: { attachments: RiffAttachment[]
     const [signedResult, setSignedResult] = useState<{ key: string; urls: Record<string, string> } | null>(null)
     const [signingFailure, setSigningFailure] = useState<{ key: string; message: string } | null>(null)
     const supabase = useMemo(() => createClient(), [])
+    const mediaContainerRef = useRef<HTMLDivElement>(null)
+    const [nearViewport, setNearViewport] = useState(false)
     const storedFiles = useMemo(() => attachments.filter((file) => !file.storage_path.startsWith('external:')), [attachments])
     const storageKey = storedFiles.map((file) => `${file.id}:${file.storage_path}`).join('|')
 
     useEffect(() => {
+        if (!storedFiles.length) return
+        const container = mediaContainerRef.current
+        if (!container) return
+        if (typeof IntersectionObserver === 'undefined') {
+            const frame = requestAnimationFrame(() => setNearViewport(true))
+            return () => cancelAnimationFrame(frame)
+        }
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!entry?.isIntersecting) return
+            setNearViewport(true)
+            observer.disconnect()
+        }, { rootMargin: '500px 0px' })
+        observer.observe(container)
+        return () => observer.disconnect()
+    }, [storedFiles.length])
+
+    useEffect(() => {
         let active = true
-        if (!storedFiles.length) return () => { active = false }
+        if (!storedFiles.length || !nearViewport) return () => { active = false }
         void Promise.all(storedFiles.map(async (file) => {
             const { data, error } = await supabase.storage.from('riff-files').createSignedUrl(file.storage_path, 60 * 60)
             if (error) throw error
@@ -124,9 +144,12 @@ export function RiffAttachments({ attachments }: { attachments: RiffAttachment[]
             if (active) setSigningFailure({ key: storageKey, message: 'Could not securely load Riff media. Refresh the page and try again.' })
         })
         return () => { active = false }
-    }, [storageKey, storedFiles, supabase])
+    }, [nearViewport, storageKey, storedFiles, supabase])
 
     if (attachments.length === 0) return null
+    if (storedFiles.length > 0 && !nearViewport) {
+        return <div ref={mediaContainerRef} className="mt-4 min-h-12" aria-hidden="true" />
+    }
     const signedUrls = signedResult?.key === storageKey ? signedResult.urls : {}
     const signingError = signingFailure?.key === storageKey ? signingFailure.message : ''
     const signing = storedFiles.length > 0 && !signingError && storedFiles.some((file) => !signedUrls[file.id])
@@ -135,7 +158,7 @@ export function RiffAttachments({ attachments }: { attachments: RiffAttachment[]
         public_url: file.storage_path.startsWith('external:') ? file.public_url : signedUrls[file.id] ?? '',
     })).sort((left, right) => (left.sort_order ?? 0) - (right.sort_order ?? 0))
     if (signing || (storedFiles.length > 0 && !signingError && storedFiles.some((file) => !signedUrls[file.id]))) {
-        return <div role="status" className="mt-4 flex justify-center py-4"><LoadingDots label="Loading media securely" className="text-riff-accent" /></div>
+        return <div ref={mediaContainerRef} role="status" className="mt-4 flex justify-center py-4"><LoadingDots label="Loading media securely" className="text-riff-accent" /></div>
     }
     if (signingError) return <p role="alert" className="mt-4 rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-4 py-3 text-sm text-rose-100">{signingError}</p>
     const slides = ordered.filter((file) => {
@@ -144,7 +167,7 @@ export function RiffAttachments({ attachments }: { attachments: RiffAttachment[]
     })
     const otherFiles = ordered.filter((file) => !slides.includes(file))
 
-    return <div className="mt-4 space-y-3">
+    return <div ref={mediaContainerRef} className="mt-4 space-y-3">
         {slides.length > 0 && <MediaCarousel files={slides} />}
         {otherFiles.map((file) => <OtherAttachment key={file.id} file={file} expanded={Boolean(expanded[file.id])} toggleExpanded={() => setExpanded((current) => ({ ...current, [file.id]: !current[file.id] }))} />)}
     </div>

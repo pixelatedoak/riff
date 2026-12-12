@@ -197,6 +197,29 @@ select {
 }
 
 @media (max-width: 639px) {
+    body::before {
+        filter: none;
+        opacity: 0.28;
+    }
+
+    .riff-glass-surface,
+    .riff-glass-button,
+    .riff-glass-panel,
+    .riff-glass-branch,
+    .backdrop-blur,
+    .backdrop-blur-sm,
+    .backdrop-blur-md,
+    .backdrop-blur-lg,
+    .backdrop-blur-xl,
+    .backdrop-blur-2xl,
+    .rounded-card.bg-riff-surface:not([role='alert']),
+    .rounded-card.bg-riff-surface-low:not([role='alert']),
+    .rounded-2xl.bg-riff-surface:not([role='alert']),
+    .rounded-2xl.bg-riff-surface-low:not([role='alert']) {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
     input:not([type='checkbox']):not([type='radio']),
     textarea,
     select {

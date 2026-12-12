@@ -50,7 +50,7 @@ export function RiffReadOnlyPosts({ riffs, authors, attachments = [], masonry = 
                 showBranchInvite={false}
             />
             <div className="mt-4 flex justify-end border-t border-riff-outline pt-3">
-                <Link href={`/r/${riff.id}`} className="inline-flex items-center gap-1.5 text-xs font-medium text-riff-accent-soft transition hover:text-riff-text">
+                <Link href={`/r/${riff.id}`} prefetch={false} className="inline-flex items-center gap-1.5 text-xs font-medium text-riff-accent-soft transition hover:text-riff-text">
                     Read thread<Icon name="arrow-up-right" size={14} />
                 </Link>
             </div>

@@ -4,7 +4,7 @@ import { ConversationList, type ConversationListItem } from '@/app/messages/conv
 import { NewMessage } from '@/app/messages/new-message'
 import { MessageThread, ThreadBackLink, type ThreadMessage } from '@/app/messages/[id]/message-thread'
 import { Icon } from '@/components/icon'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string }
 type Profile = { id: string; username: string | null; full_name: string | null; avatar_url: string | null }
@@ -15,7 +15,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
     const { id } = await params
     if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const user = await getCurrentUser(supabase)
     if (!user) redirect('/auth/login')
 
     const { data: conversation } = await supabase.from('riff_conversations')

@@ -21,3 +21,18 @@ export async function createClient() {
         },
     })
 }
+
+type ServerClient = Awaited<ReturnType<typeof createClient>>
+
+export async function getCurrentUser(supabase: ServerClient) {
+    const { data, error } = await supabase.auth.getClaims()
+    const claims = data?.claims
+    if (error || !claims || typeof claims.sub !== 'string') return null
+
+    const metadata = claims.user_metadata
+    return {
+        id: claims.sub,
+        email: typeof claims.email === 'string' ? claims.email : null,
+        user_metadata: metadata && typeof metadata === 'object' ? metadata as Record<string, unknown> : {},
+    }
+}

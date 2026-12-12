@@ -1,12 +1,12 @@
 import { redirect } from 'next/navigation'
 import { BottomNavigation } from '@/app/bottom-navigation'
 import { ProfileEditor, type ProfileData } from '@/app/profile/profile-editor'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 import type { RiffAuthor, RiffRecord } from '@/lib/riffs/types'
 
 export default async function ProfilePage() {
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const user = await getCurrentUser(supabase)
     if (!user) redirect('/auth/login')
 
     const [{ data: moderator }, { data, error }, { data: details, error: detailsError }, { data: postData }, { data: counts, error: countsError }] = await Promise.all([

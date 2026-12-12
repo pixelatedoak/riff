@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { BottomNavigation } from '@/app/bottom-navigation'
 import { ModerationDashboard, type ModeratorUser } from '@/app/moderation/dashboard'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 
 export type ReportItem = {
     id: string
@@ -17,7 +17,7 @@ export type ReportItem = {
 
 export default async function ModerationPage() {
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const user = await getCurrentUser(supabase)
     if (!user) redirect('/auth/login')
     if (!user.email) notFound()
 

@@ -1,6 +1,6 @@
 import { BottomNavigation } from '@/app/bottom-navigation'
 import { RiffTree } from '@/app/riffs/riff-tree'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 import type { RiffAuthor, RiffRecord } from '@/lib/riffs/types'
 import { PwaInstallPrompt } from '@/app/pwa-install-prompt'
 import Image from 'next/image'
@@ -13,7 +13,7 @@ import { LandingPage } from '@/app/landing-page'
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ feed?: string | string[]; before?: string | string[]; beforeId?: string | string[] }> }) {
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const user = await getCurrentUser(supabase)
     if (!user) return <LandingPage />
 
     const params = await searchParams

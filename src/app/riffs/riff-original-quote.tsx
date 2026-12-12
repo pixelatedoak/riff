@@ -45,7 +45,7 @@ export function RiffOriginalQuote({ parentId }: { parentId: string }) {
                 <img src={author.avatar_url} alt="" className="size-5 shrink-0 rounded-full object-cover" />
             ) : <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-riff-surface-3 text-[9px] font-semibold text-riff-accent">{displayName.slice(0, 1).toUpperCase()}</span>}
             <span className="min-w-0 flex-1 truncate font-medium text-riff-text">{displayName}</span>
-            <Link href={`/r/${post.id}`} className="inline-flex shrink-0 items-center gap-1 text-riff-faint transition hover:text-riff-accent"><Icon name="branch" size={12} />Original Riff</Link>
+            <Link href={`/r/${post.id}`} prefetch={false} className="inline-flex shrink-0 items-center gap-1 text-riff-faint transition hover:text-riff-accent"><Icon name="branch" size={12} />Original Riff</Link>
         </div>
         <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-5 text-riff-muted">{post.content || 'Shared media'}</p>
         {image && imageUrl && <div className="mt-2">

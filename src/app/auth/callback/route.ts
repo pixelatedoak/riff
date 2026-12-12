@@ -7,15 +7,17 @@ export async function GET(request: Request) {
     const tokenHash = callbackUrl.searchParams.get('token_hash')
     const otpType = callbackUrl.searchParams.get('type')
     const next = callbackUrl.searchParams.get('next')
-    const destination = next === '/auth/reset-password' ? next : '/'
-    const isRecovery = destination === '/auth/reset-password' || otpType === 'recovery'
+    const isRecovery = next === '/auth/reset-password' || otpType === 'recovery'
 
     if (code || (tokenHash && otpType === 'recovery')) {
         const supabase = await createClient()
-        const { error } = code
+        const { data, error } = code
             ? await supabase.auth.exchangeCodeForSession(code)
             : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: 'recovery' })
         if (!error) {
+            const destination = isRecovery
+                ? '/auth/reset-password'
+                : data.user?.user_metadata?.needs_onboarding === true ? '/onboarding' : '/'
             return NextResponse.redirect(new URL(destination, callbackUrl))
         }
     }

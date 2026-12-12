@@ -30,7 +30,8 @@ export function ProfileSections({ sections, profileName, profileId, posts = [], 
         let current = true
         void (async () => {
             if (activeSection === 'Saved') {
-                const { data: { user } } = await supabase.auth.getUser()
+                const { data: { session } } = await supabase.auth.getSession()
+                const user = session?.user
                 if (user?.id !== profileId) {
                     if (current) { setActivityPosts([]); setActivityAuthors([]); setActivityAttachments([]) }
                     return

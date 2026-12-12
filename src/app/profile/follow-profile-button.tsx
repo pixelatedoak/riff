@@ -19,9 +19,9 @@ export function FollowProfileButton({ profileId, isPrivate }: { profileId: strin
         let current = true
         void (async () => {
             try {
-                const { data, error: authError } = await supabase.auth.getUser()
+                const { data, error: authError } = await supabase.auth.getSession()
                 if (authError) throw authError
-                const id = data.user?.id ?? null
+                const id = data.session?.user.id ?? null
                 if (!current) return
                 setUserId(id)
                 if (id && id !== profileId) {

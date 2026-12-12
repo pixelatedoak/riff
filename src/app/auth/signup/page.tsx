@@ -61,7 +61,7 @@ export default function SignupPage() {
                 password: submittedPassword,
                 options: {
                     emailRedirectTo: `${window.location.origin}/auth/callback`,
-                    data: { username: normalizedUsername },
+                    data: { username: normalizedUsername, needs_onboarding: true },
                 },
             })
 

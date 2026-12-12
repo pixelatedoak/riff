@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { BottomNavigation } from '@/app/bottom-navigation'
 import { NotificationInbox, type NotificationItem } from '@/app/notifications/notification-inbox'
 import { Icon } from '@/components/icon'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getCurrentUser } from '@/lib/supabase/server'
 
 const typeLabels: Record<NotificationItem['type'], string> = {
     like: 'liked your Riff',
@@ -18,7 +18,7 @@ const typeLabels: Record<NotificationItem['type'], string> = {
 
 export default async function NotificationsPage() {
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const user = await getCurrentUser(supabase)
     if (!user) redirect('/auth/login')
 
     const { data, error } = await supabase.from('riff_notifications')
