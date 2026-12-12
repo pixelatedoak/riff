@@ -6,9 +6,11 @@ import { createClient } from '@/lib/supabase/client'
 import { SignOutButton } from '@/app/signout-button'
 import { ProfileSections } from '@/app/profile/profile-sections'
 import { FollowCounts } from '@/app/profile/follow-counts'
+import { ProfileFollowRequests } from '@/app/profile/profile-follow-requests'
 import type { RiffAuthor, RiffRecord } from '@/lib/riffs/types'
 import type { RiffAttachment } from '@/lib/riffs/types'
 import { Icon } from '@/components/icon'
+import { LoadingDots } from '@/components/loading-dots'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 
@@ -20,6 +22,7 @@ export type ProfileData = {
     description: string
     avatar_url: string
     links: string[]
+    is_private: boolean
 }
 
 type ProfileDraft = Omit<ProfileData, 'links'> & { linksText: string }
@@ -82,7 +85,7 @@ function ProfilePreview({ profile }: { profile: ProfileDraft }) {
         <aside className="rounded-card border border-riff-outline bg-riff-surface-low p-3.5 sm:p-4">
             <div className="mb-3 flex items-center justify-between px-1">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">Live preview</span>
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-emerald-300/80"><span className="size-1.5 rounded-full bg-emerald-300" />Private</span>
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-riff-accent-soft"><span className="size-1.5 rounded-full bg-riff-accent" />{profile.is_private ? 'Private' : 'Public'}</span>
             </div>
 
             <div className="overflow-hidden rounded-xl border border-riff-outline bg-riff-surface">
@@ -245,6 +248,7 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
                 description: draft.description.trim(),
                 avatar_url: avatarUrl ? safeWebUrl(avatarUrl)!.toString() : '',
                 links: links as string[],
+                is_private: draft.is_private,
             }
 
             const { error: saveError } = await supabase
@@ -253,15 +257,34 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
                     id: profile.id,
                     username: updatedProfile.username,
                     full_name: updatedProfile.full_name || null,
-                    pronouns: updatedProfile.pronouns || null,
-                    description: updatedProfile.description,
                     avatar_url: updatedProfile.avatar_url || null,
-                    links: updatedProfile.links,
-                    updated_at: new Date().toISOString(),
+                    is_private: updatedProfile.is_private,
                 }, { onConflict: 'id' })
 
             if (saveError) {
                 setError(saveError.code === '23505' ? 'That username is already taken.' : saveError.message)
+                return
+            }
+
+            setProfile((current) => ({
+                ...current,
+                username: updatedProfile.username,
+                full_name: updatedProfile.full_name,
+                avatar_url: updatedProfile.avatar_url,
+                is_private: updatedProfile.is_private,
+            }))
+
+            const { error: detailsError } = await supabase
+                .from('profile_details')
+                .upsert({
+                    user_id: profile.id,
+                    pronouns: updatedProfile.pronouns || null,
+                    description: updatedProfile.description,
+                    links: updatedProfile.links,
+                    updated_at: new Date().toISOString(),
+                }, { onConflict: 'user_id' })
+            if (detailsError) {
+                setError(`Your profile basics were saved, but the private details could not be saved: ${detailsError.message}`)
                 return
             }
 
@@ -338,6 +361,8 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
                 </div>
             </div>
 
+            <ProfileFollowRequests profileId={profile.id} />
+
             <section aria-label="Profile details" className="overflow-hidden rounded-card border border-riff-outline bg-riff-surface shadow-[0_24px_90px_rgba(0,0,0,0.2)]">
                 {editing ? (
                     <div className="grid min-w-0 gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
@@ -358,7 +383,7 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
                                 <p className="text-xs text-zinc-500">JPG, PNG, or WebP · max 5 MB</p>
                                 <label htmlFor="avatar-upload" className={`mt-2 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-riff-accent/15 bg-riff-accent/[0.06] px-3 py-1.5 text-xs font-medium text-riff-accent-soft transition hover:bg-riff-accent/10 ${uploadingAvatar ? 'pointer-events-none opacity-50' : ''}`}>
                                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-3.5" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5V14" /></svg>
-                                    {uploadingAvatar ? 'Uploading…' : 'Upload image'}
+                                    {uploadingAvatar ? <>Uploading <LoadingDots inline /></> : 'Upload image'}
                                 </label>
                                 <input id="avatar-upload" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadAvatar} disabled={uploadingAvatar} className="sr-only" />
                             </div>
@@ -383,6 +408,19 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
                             </label>
                         </div>
 
+                        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-riff-outline bg-riff-surface-low px-3.5 py-3">
+                            <input
+                                type="checkbox"
+                                checked={draft.is_private}
+                                onChange={(event) => setDraft((current) => ({ ...current, is_private: event.target.checked }))}
+                                className="mt-0.5 size-4 accent-riff-accent"
+                            />
+                            <span>
+                                <span className="block text-sm font-medium text-riff-text">Private profile</span>
+                                <span className="mt-1 block text-xs leading-5 text-riff-muted">Only approved followers can see your profile details and Riffs. Your name, username, and avatar stay visible.</span>
+                            </span>
+                        </label>
+
                         <label className="block text-sm text-zinc-300">
                             Description
                             <Textarea value={draft.description} onChange={(event) => updateDraft('description', event.target.value)} className={`${fieldClassName} mt-1.5 min-h-24 max-w-full resize-y`} placeholder="A little about you" maxLength={280} />
@@ -398,7 +436,7 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
 
                         <div className="flex justify-end gap-2 pt-1">
                             <Button type="button" variant="ghost" onClick={cancelEdit} disabled={saving || uploadingAvatar}>Cancel</Button>
-                            <Button type="submit" disabled={saving || uploadingAvatar}>{saving ? 'Saving…' : 'Save profile'}</Button>
+                            <Button type="submit" disabled={saving || uploadingAvatar}>{saving ? <>Saving <LoadingDots inline /></> : 'Save profile'}</Button>
                         </div>
                     </form>
                     <ProfilePreview profile={draft} />
@@ -451,7 +489,7 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
                     </>
                 )}
 
-                {loadError && !editing && <p role="alert" className="px-5 pb-5 text-sm text-red-300 sm:px-7">Could not load profile details. Run the profile SQL query, then reload.</p>}
+                {loadError && !editing && <p role="alert" className="px-5 pb-5 text-sm text-red-300 sm:px-7">Could not load profile visibility data. Check the Supabase profile visibility SQL setup, then reload.</p>}
             </section>
 
             {error && !editing && <p role="alert" className="fixed bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-xl border border-red-400/20 bg-[#231517] px-4 py-2.5 text-sm text-red-200 shadow-xl">{error}</p>}

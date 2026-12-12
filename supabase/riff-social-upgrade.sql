@@ -1,5 +1,5 @@
--- Run after riff-schema.sql. Public files are readable/downloadable by anyone
--- with the link. Only the author can upload or remove an attachment.
+-- Run after riff-schema.sql and profile-schema.sql.
+-- Run profile-visibility.sql after this and riff-notifications.sql to enable private profiles.
 
 alter table public.riffs
     add column if not exists comments_enabled boolean not null default true,
@@ -82,10 +82,9 @@ create table if not exists public.riff_attachments (
 create index if not exists riff_attachments_riff_idx on public.riff_attachments(riff_id, created_at);
 alter table public.riff_attachments enable row level security;
 drop policy if exists "Attachments are publicly readable" on public.riff_attachments;
+drop policy if exists "Attachments follow Riff visibility" on public.riff_attachments;
 drop policy if exists "Authors can attach files to their Riffs" on public.riff_attachments;
 drop policy if exists "Authors can remove their attachments" on public.riff_attachments;
-create policy "Attachments are publicly readable" on public.riff_attachments
-    for select to anon, authenticated using (true);
 create policy "Authors can attach files to their Riffs" on public.riff_attachments
     for insert to authenticated with check (
         author_id = (select auth.uid())
@@ -123,10 +122,14 @@ create table if not exists public.riff_reposts (
 create table if not exists public.riff_follows (
     follower_id uuid not null references auth.users(id) on delete cascade,
     followed_id uuid not null references auth.users(id) on delete cascade,
+    status text not null default 'accepted' check (status in ('pending', 'accepted')),
     created_at timestamptz not null default now(),
     primary key (follower_id, followed_id),
     check (follower_id <> followed_id)
 );
+alter table public.riff_follows add column if not exists status text not null default 'accepted';
+alter table public.riff_follows drop constraint if exists riff_follows_status_check;
+alter table public.riff_follows add constraint riff_follows_status_check check (status in ('pending', 'accepted'));
 create table if not exists public.riff_comments (
     id uuid primary key default gen_random_uuid(),
     riff_id uuid not null references public.riffs(id) on delete cascade,
@@ -147,6 +150,43 @@ create table if not exists public.riff_reports (
 alter table public.riff_reports add column if not exists status text not null default 'open';
 create index if not exists riff_comments_riff_created_idx on public.riff_comments(riff_id, created_at);
 create index if not exists riff_follows_followed_idx on public.riff_follows(followed_id);
+create index if not exists riff_follows_followed_status_idx on public.riff_follows(followed_id, status, created_at desc);
+create index if not exists riff_follows_follower_status_idx on public.riff_follows(follower_id, status);
+
+create or replace function public.can_view_profile(p_profile_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (
+        select 1
+          from public.profiles p
+         where p.id = p_profile_id
+           and (
+               not p.is_private
+               or p.id = (select auth.uid())
+               or exists (
+                   select 1
+                     from public.riff_follows f
+                    where f.follower_id = (select auth.uid())
+                      and f.followed_id = p.id
+                      and f.status = 'accepted'
+               )
+           )
+    );
+$$;
+revoke all on function public.can_view_profile(uuid) from public, anon, authenticated;
+grant execute on function public.can_view_profile(uuid) to anon, authenticated;
+
+create policy "Attachments follow Riff visibility" on public.riff_attachments
+    for select to anon, authenticated using (
+        exists (
+            select 1 from public.riffs r
+            where r.id = riff_id and public.can_view_profile(r.author_id)
+        )
+    );
 
 alter table public.riff_likes enable row level security;
 alter table public.riff_saves enable row level security;
@@ -175,10 +215,36 @@ create policy "Users manage their own reposts" on public.riff_reposts for all to
         user_id = (select auth.uid()) and exists (select 1 from public.riffs r where r.id = riff_id and r.deleted_at is null)
     );
 drop policy if exists "Follows are publicly readable" on public.riff_follows;
-create policy "Follows are publicly readable" on public.riff_follows for select to anon, authenticated using (true);
 drop policy if exists "Users manage their own follows" on public.riff_follows;
-create policy "Users manage their own follows" on public.riff_follows for all to authenticated
-    using (follower_id = (select auth.uid())) with check (follower_id = (select auth.uid()));
+drop policy if exists "Follow relationships are visible to their audience" on public.riff_follows;
+drop policy if exists "Users create valid follows" on public.riff_follows;
+drop policy if exists "Users remove own follows or reject requests" on public.riff_follows;
+drop policy if exists "Profile owners approve follow requests" on public.riff_follows;
+create policy "Follow relationships are visible to their audience" on public.riff_follows for select to anon, authenticated using (
+    follower_id = (select auth.uid())
+    or followed_id = (select auth.uid())
+    or (
+        status = 'accepted'
+        and public.can_view_profile(follower_id)
+        and public.can_view_profile(followed_id)
+    )
+);
+create policy "Users create valid follows" on public.riff_follows for insert to authenticated with check (
+    follower_id = (select auth.uid())
+    and follower_id <> followed_id
+    and exists (
+        select 1 from public.profiles p
+        where p.id = followed_id
+          and ((p.is_private and status = 'pending') or (not p.is_private and status = 'accepted'))
+    )
+);
+create policy "Users remove own follows or reject requests" on public.riff_follows for delete to authenticated using (
+    follower_id = (select auth.uid())
+    or (followed_id = (select auth.uid()) and status = 'pending')
+);
+create policy "Profile owners approve follow requests" on public.riff_follows for update to authenticated
+    using (followed_id = (select auth.uid()) and status = 'pending')
+    with check (followed_id = (select auth.uid()) and status = 'accepted');
 drop policy if exists "Comments are publicly readable" on public.riff_comments;
 create policy "Comments are publicly readable" on public.riff_comments for select to anon, authenticated using (true);
 drop policy if exists "Users add their own comments" on public.riff_comments;
@@ -220,6 +286,7 @@ revoke all on public.riff_likes, public.riff_saves, public.riff_reposts, public.
 revoke all on public.riff_moderators from public, anon, authenticated;
 grant select on public.riff_likes, public.riff_reposts, public.riff_follows, public.riff_comments to anon, authenticated;
 grant select, insert, delete on public.riff_likes, public.riff_saves, public.riff_reposts, public.riff_follows to authenticated;
+grant update (status) on public.riff_follows to authenticated;
 grant insert, delete on public.riff_comments to authenticated;
 grant insert on public.riff_reports to authenticated;
 grant select on public.riff_moderators to authenticated;
@@ -240,7 +307,8 @@ language sql stable security definer set search_path = '' as $$
         exists (select 1 from public.riff_saves s where s.riff_id = r.id and s.user_id = (select auth.uid())),
         exists (select 1 from public.riff_reposts rp where rp.riff_id = r.id and rp.user_id = (select auth.uid()))
       from unnest(coalesce(p_riff_ids, '{}'::uuid[])) requested(id)
-      join public.riffs r on r.id = requested.id;
+      join public.riffs r on r.id = requested.id
+     where public.can_view_profile(r.author_id);
 $$;
 revoke all on function public.get_riff_social_stats(uuid[]) from public;
 grant execute on function public.get_riff_social_stats(uuid[]) to anon, authenticated;
@@ -248,6 +316,18 @@ grant execute on function public.get_riff_social_stats(uuid[]) to anon, authenti
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('riff-files', 'riff-files', true, 52428800, null)
 on conflict (id) do update set public = true, file_size_limit = 52428800, allowed_mime_types = null;
+drop policy if exists "View authorized Riff files" on storage.objects;
+create policy "View authorized Riff files" on storage.objects for select to anon, authenticated
+    using (
+        bucket_id = 'riff-files'
+        and exists (
+            select 1
+              from public.riff_attachments a
+              join public.riffs r on r.id = a.riff_id
+             where a.storage_path = name
+               and public.can_view_profile(r.author_id)
+        )
+    );
 drop policy if exists "Authors upload Riff files" on storage.objects;
 drop policy if exists "Authors delete Riff files" on storage.objects;
 drop policy if exists "Moderators delete reported Riff files" on storage.objects;

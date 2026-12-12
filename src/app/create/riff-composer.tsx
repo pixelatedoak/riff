@@ -13,6 +13,7 @@ import { StickerArtwork } from '@/components/sticker-artwork'
 import { GifPicker } from '@/components/gif-picker'
 import { CustomStickerArtwork } from '@/components/custom-sticker-artwork'
 import { useUserStickers } from '@/components/sticker-picker'
+import { LoadingDots } from '@/components/loading-dots'
 import { FUNNY_STICKERS, type StickerDesign } from '@/lib/riffs/stickers'
 
 type ParentRiff = {
@@ -30,9 +31,14 @@ type CanvasLayer =
     | (LayerPosition & { type: 'text'; text: string; style: 'plain' | 'label' })
 type PendingMedia = { id: string; file: File; previewUrl: string; mediaFilter: RiffMediaFilter; layers: CanvasLayer[]; giphyId: string | null; giphyPageUrl: string | null }
 
-const kindOptions: { kind: RiffKind; label: string; detail: string }[] = [
-    { kind: 'riff', label: 'Open Riff', detail: 'Branchable' },
-    { kind: 'black', label: 'Black Riff', detail: 'Standalone' },
+const kindOptions: { kind: RiffKind; label: string; detail: string; path: string }[] = [
+    { kind: 'riff', label: 'Riff', detail: 'Ask a question or set a scene. People branch off with their own takes.', path: 'One thought → many branches' },
+    { kind: 'black', label: 'Black Riff', detail: 'Share a finished thought or photo. Standalone, not private.', path: 'One post → stands on its own' },
+]
+const riffStarters = [
+    { label: 'A tiny door', prompt: 'A tiny door appears in your kitchen wall. Where does it lead?' },
+    { label: 'A local change', prompt: 'You can change one small thing about your neighborhood for a week. What do you change?' },
+    { label: 'A future note', prompt: 'A note arrives from you ten years in the future. What does it warn you about?' },
 ]
 const maxFiles = 5
 const maxFileSize = 50 * 1024 * 1024
@@ -430,6 +436,11 @@ export function RiffComposer({ authorId, parent }: { authorId: string; parent: P
         })
     }
 
+    function insertStarter(prompt: string) {
+        setContent(prompt)
+        requestAnimationFrame(() => document.getElementById('riff-content')?.focus())
+    }
+
     async function submitRiff(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
         const text = content.trim()
@@ -523,14 +534,39 @@ export function RiffComposer({ authorId, parent }: { authorId: string; parent: P
                     <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-riff-muted"><Icon name="branch" size={14} />Replying to {parent.author_name}</div>
                     {parent.content && <RiffContent content={parent.content} className="line-clamp-3 text-sm" />}
                 </div> : <fieldset>
-                    <legend className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-riff-faint">Post type</legend>
-                    <div role="group" aria-label="Post type" className="flex flex-wrap items-center gap-2">
-                        {kindOptions.map((option) => <button key={option.kind} type="button" aria-pressed={kind === option.kind} onClick={() => setKind(option.kind)} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition ${kind === option.kind ? 'border-riff-accent/45 bg-riff-accent/[0.08] text-riff-accent-soft' : 'border-riff-outline text-riff-muted hover:bg-riff-surface-2 hover:text-riff-text'}`}><Icon name={option.kind === 'riff' ? 'branch' : 'lock'} size={15} />{option.label}</button>)}
-                        <span className="ml-1 text-xs text-riff-muted">{kind === 'riff' ? 'Others can branch from it.' : 'A standalone post.'}</span>
+                    <legend className="mb-3 text-sm font-semibold text-riff-text">What are you sharing?</legend>
+                    <div role="group" aria-label="Choose a post type" className="grid gap-3 sm:grid-cols-2">
+                        {kindOptions.map((option) => <button key={option.kind} type="button" aria-pressed={kind === option.kind} onClick={() => setKind(option.kind)} className={`rounded-2xl border p-4 text-left transition ${kind === option.kind ? 'border-riff-accent/50 bg-riff-accent/[0.07] ring-1 ring-riff-accent/20' : 'border-riff-outline bg-riff-surface-low/60 hover:border-riff-muted hover:bg-riff-surface-2'}`}>
+                            <span className="flex items-center justify-between gap-3">
+                                <span className="flex items-center gap-2.5">
+                                    <span className={`flex size-9 items-center justify-center rounded-xl ${option.kind === 'riff' ? 'bg-riff-accent/10 text-riff-accent-soft' : 'bg-riff-surface-3 text-riff-muted'}`}><Icon name={option.kind === 'riff' ? 'branch' : 'file'} size={17} /></span>
+                                    <span>
+                                        <span className="block text-sm font-semibold text-riff-text">{option.label}</span>
+                                        <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-riff-faint">{option.kind === 'riff' ? 'Branching thread' : 'Standalone post'}</span>
+                                    </span>
+                                </span>
+                                {kind === option.kind && <Icon name="check" size={17} className="shrink-0 text-riff-accent-soft" />}
+                            </span>
+                            <span className="mt-3 block text-xs leading-5 text-riff-muted">{option.detail}</span>
+                            <span className="mt-3 block border-t border-riff-outline pt-2.5 text-[11px] font-medium text-riff-faint">{option.path}</span>
+                        </button>)}
                     </div>
                 </fieldset>}
 
-                <MarkdownEditor compact id="riff-content" value={content} onChange={setContent} rows={5} placeholder={parent ? 'Add your take…' : kind === 'black' ? 'What’s on your mind?' : 'Start with a thought…'} />
+                {!parent && kind === 'riff' && !content.trim() && <section aria-label="Riff starter ideas" className="rounded-2xl border border-riff-outline bg-riff-surface-low/55 p-4">
+                    <div>
+                        <h2 className="text-sm font-semibold text-riff-text">Make room for different answers</h2>
+                        <p className="mt-1 text-xs leading-5 text-riff-muted">Ask a question. Set a scene. Offer a dilemma.</p>
+                    </div>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                        {riffStarters.map((starter) => <button key={starter.label} type="button" aria-label={`Use starter: ${starter.prompt}`} onClick={() => insertStarter(starter.prompt)} className="rounded-xl border border-riff-outline bg-riff-surface px-3 py-2.5 text-left text-xs font-medium text-riff-text transition hover:border-riff-accent/40 hover:bg-riff-surface-2">
+                            <span className="block text-riff-accent-soft">{starter.label}</span>
+                            <span className="mt-1 block leading-5 text-riff-muted">{starter.prompt}</span>
+                        </button>)}
+                    </div>
+                </section>}
+
+                <MarkdownEditor compact id="riff-content" value={content} onChange={setContent} rows={5} placeholder={parent ? 'Add your take in a new direction…' : kind === 'black' ? 'Share a complete thought, story, moment, or caption…' : 'Set a scene, ask a question, or offer a dilemma…'} />
 
                 <section aria-labelledby="attachments-title" onDragEnter={(event) => { event.preventDefault(); setDraggingFiles(true) }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false) }} onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); addFiles(Array.from(event.dataTransfer.files)) }} className={`space-y-3 transition ${draggingFiles ? 'rounded-2xl bg-riff-accent/[0.06] p-3 ring-1 ring-riff-accent/50' : ''}`}>
                     <div className="flex items-center justify-between gap-3 border-t border-riff-outline py-3">
@@ -544,9 +580,9 @@ export function RiffComposer({ authorId, parent }: { authorId: string; parent: P
                 {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/[0.07] px-3.5 py-2.5 text-sm text-red-200">{error}</p>}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-riff-outline pt-4">
-                    <div className="min-w-0">{uploadStatus ? <p role="status" className="text-sm text-riff-muted">{uploadStatus}</p> : <p className="text-xs text-riff-faint">{parent ? 'This branch joins the original thread.' : kind === 'riff' ? 'Your post can grow into a thread.' : 'Your post will stand on its own.'}</p>}</div>
+                    <div className="min-w-0">{uploadStatus ? <p role="status" className="flex items-center gap-2 text-sm text-riff-muted">{uploadStatus.replace(/…$/, '')}<LoadingDots inline /></p> : <p className="text-xs text-riff-faint">{parent ? 'Your branch joins the original Riff.' : kind === 'riff' ? 'Others can branch off this thought.' : 'Standalone, not private.'}</p>}</div>
                     <Button type="submit" disabled={saving || remaining < 0} className="min-h-11 rounded-full px-5">
-                        {saving ? 'Posting…' : parent ? 'Post branch' : 'Share post'}
+                        {saving ? <>Posting <LoadingDots inline /></> : parent ? 'Add branch' : kind === 'riff' ? 'Start a Riff' : 'Share Black Riff'}
                         {!saving && <Icon name="arrow-up-right" size={16} />}
                     </Button>
                 </div>

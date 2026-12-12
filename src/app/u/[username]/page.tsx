@@ -13,10 +13,8 @@ type PublicProfile = {
     id: string
     username: string
     full_name: string | null
-    pronouns: string | null
-    description: string | null
     avatar_url: string | null
-    links: string[] | null
+    is_private: boolean
 }
 
 function safeImageUrl(value: string | null) {
@@ -39,7 +37,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         supabase.auth.getUser(),
         supabase
             .from('profiles')
-            .select('id, username, full_name, pronouns, description, avatar_url, links')
+            .select('id, username, full_name, avatar_url, is_private')
             .eq('username', normalizedUsername)
             .maybeSingle(),
     ])
@@ -47,15 +45,25 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
     const profile = profileData as PublicProfile | null
     if (!profile) notFound()
 
-    const [{ count: followerCount }, { count: followingCount }, { data: postData }] = await Promise.all([
-        supabase.from('riff_follows').select('follower_id', { count: 'exact', head: true }).eq('followed_id', profile.id),
-        supabase.from('riff_follows').select('followed_id', { count: 'exact', head: true }).eq('follower_id', profile.id),
-        supabase.from('riffs')
-            .select('id, author_id, parent_riff_id, root_riff_id, kind, content, created_at, comments_enabled, allow_branches, deleted_at')
-            .eq('author_id', profile.id)
-            .order('created_at', { ascending: false })
-            .limit(100),
-    ])
+    const isOwner = user?.id === profile.id
+    let isApprovedFollower = false
+    if (user && !isOwner) {
+        const { data: follow } = await supabase.from('riff_follows').select('status').eq('follower_id', user.id).eq('followed_id', profile.id).maybeSingle()
+        isApprovedFollower = follow?.status === 'accepted'
+    }
+    const canView = !profile.is_private || isOwner || isApprovedFollower
+
+    const [{ data: details }, { data: counts }, { data: postData }] = canView
+        ? await Promise.all([
+            supabase.from('profile_details').select('pronouns, description, links').eq('user_id', profile.id).maybeSingle(),
+            supabase.rpc('get_profile_follow_counts', { p_profile_id: profile.id }),
+            supabase.from('riffs')
+                .select('id, author_id, parent_riff_id, root_riff_id, kind, content, created_at, comments_enabled, allow_branches, deleted_at')
+                .eq('author_id', profile.id)
+                .order('created_at', { ascending: false })
+                .limit(100),
+        ])
+        : [{ data: null }, { data: [] }, { data: [] }]
 
     const name = profile.full_name || `@${profile.username}`
     const initials = (profile.full_name || profile.username || 'R')
@@ -75,7 +83,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
     const { data: attachments } = posts.length > 0
         ? await supabase.from('riff_attachments').select('id, riff_id, filename, storage_path, public_url, mime_type, byte_size, media_filter, sticker, sort_order').in('riff_id', posts.map((post) => post.id)).order('sort_order', { ascending: true }).order('created_at', { ascending: true })
         : { data: [] }
-    const links = (profile.links ?? []).flatMap((link: string) => {
+    const links: { link: string; url: URL }[] = ((details?.links ?? []) as string[]).flatMap((link) => {
         try {
             const url = new URL(link.includes('://') ? link : `https://${link}`)
             return url.protocol === 'https:' || url.protocol === 'http:' ? [{ link, url }] : []
@@ -92,9 +100,9 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                     <Link href="/" className="text-lg font-semibold tracking-tight text-riff-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-riff-accent">
                         riff
                     </Link>
-                    {user?.id === profile.id
+                    {isOwner
                         ? <Link href="/profile" className="rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-white/5">Edit profile</Link>
-                        : <div className="flex items-start gap-2"><MessageProfileButton currentUserId={user?.id ?? null} profileId={profile.id} />{user && <FollowProfileButton profileId={profile.id} />}</div>}
+                        : <div className="flex items-start gap-2">{(!profile.is_private || canView) && <MessageProfileButton currentUserId={user?.id ?? null} profileId={profile.id} />}<FollowProfileButton profileId={profile.id} isPrivate={profile.is_private} /></div>}
                 </div>
 
                 <section aria-label={`${name}'s profile`} className="overflow-hidden rounded-card border border-riff-outline bg-riff-surface shadow-[0_24px_90px_rgba(0,0,0,0.2)]">
@@ -117,10 +125,10 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                         </div>
                         <h1 className="riff-page-heading mt-5 text-3xl">{name}</h1>
                         <p className="mt-1 text-sm text-zinc-500">@{profile.username}</p>
-                        <FollowCounts profileId={profile.id} username={profile.username} followers={followerCount ?? 0} following={followingCount ?? 0} />
-                        {profile.pronouns && <p className="mt-4 text-sm text-zinc-400">{profile.pronouns}</p>}
-                        {profile.description && <p className="mt-3 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-zinc-300">{profile.description}</p>}
-                        {links.length > 0 && (
+                        {canView && <FollowCounts profileId={profile.id} username={profile.username} followers={counts?.[0]?.followers ?? 0} following={counts?.[0]?.following ?? 0} />}
+                        {canView && details?.pronouns && <p className="mt-4 text-sm text-zinc-400">{details.pronouns}</p>}
+                        {canView && details?.description && <p className="mt-3 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-zinc-300">{details.description}</p>}
+                        {canView && links.length > 0 && (
                             <ul className="mt-5 flex flex-wrap gap-2">
                                 {links.map(({ link, url }) => (
                                     <li key={link}><a href={url.toString()} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-riff-accent/20 bg-riff-accent/5 px-3 py-1.5 text-xs text-riff-accent hover:bg-riff-accent/10"><Icon name="link" size={13} />{url.hostname}</a></li>
@@ -130,9 +138,19 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                     </div>
                 </section>
 
-                <section aria-label="Posts" className="mt-7">
-                    <ProfileSections sections={sections} profileName={name} profileId={profile.id} posts={posts} authors={authors} attachments={attachments ?? []} />
-                </section>
+                {canView ? (
+                    <section aria-label="Posts" className="mt-7">
+                        <ProfileSections sections={sections} profileName={name} profileId={profile.id} posts={posts} authors={authors} attachments={attachments ?? []} />
+                    </section>
+                ) : (
+                    <section aria-label="Private profile" className="mt-7 rounded-card border border-riff-outline bg-riff-surface p-6 text-center">
+                        <span aria-hidden="true" className="mx-auto flex size-11 items-center justify-center rounded-full border border-riff-accent/20 bg-riff-accent/[0.07] text-riff-accent-soft">
+                            <Icon name="lock" size={18} />
+                        </span>
+                        <h2 className="mt-3 text-base font-semibold text-riff-text">This profile is private</h2>
+                        <p className="mx-auto mt-1.5 max-w-sm text-sm leading-6 text-riff-muted">Request to follow to see profile details and Riffs. You’ll be able to view them if your request is approved.</p>
+                    </section>
+                )}
             </div>
             {user && <BottomNavigation active="profile" />}
         </main>

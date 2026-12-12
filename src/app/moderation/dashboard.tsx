@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { Icon } from '@/components/icon'
+import { LoadingDots } from '@/components/loading-dots'
 import { ReportInbox } from '@/app/moderation/report-inbox'
 import type { ReportItem } from '@/app/moderation/page'
 
@@ -71,7 +72,7 @@ function UserDirectory({ initialUsers, initialCount, initialError }: { initialUs
                 return <div key={person.id} className="border-b border-riff-outline last:border-b-0">{person.username ? <Link href={`/u/${encodeURIComponent(person.username)}`} className="block transition hover:bg-riff-surface-2">{row}</Link> : row}</div>
             })}
             {!users.length && !loading && <p className="px-4 py-10 text-center text-sm text-riff-muted">{appliedSearch ? 'No accounts matched that search.' : 'No user profiles yet.'}</p>}
-            {loading && <p role="status" className="px-4 py-4 text-center text-sm text-riff-muted">Loading users…</p>}
+            {loading && <p className="flex items-center justify-center px-4 py-4"><LoadingDots label="Loading users" className="text-riff-accent" /></p>}
         </div>
         {users.length < count && <button type="button" disabled={loading} onClick={() => void fetchUsers(appliedSearch, users.length, true)} className="mt-3 w-full rounded-xl border border-riff-outline px-4 py-2.5 text-sm font-medium text-riff-muted transition hover:bg-riff-surface hover:text-riff-text disabled:opacity-50">Load more users</button>}
     </section>

@@ -2,13 +2,14 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { LoadingDots } from '@/components/loading-dots'
 import { useRouter } from 'next/navigation'
 import { Icon, type IconName } from '@/components/icon'
 import { createClient } from '@/lib/supabase/client'
 
 export type NotificationItem = {
     id: string
-    type: 'like' | 'comment' | 'repost' | 'follow' | 'branch' | 'new_riff'
+    type: 'like' | 'comment' | 'repost' | 'follow' | 'follow_request' | 'follow_accepted' | 'branch' | 'new_riff'
     actorName: string
     actorUsername: string | null
     action: string
@@ -19,7 +20,7 @@ export type NotificationItem = {
 }
 
 const icons: Record<NotificationItem['type'], IconName> = {
-    like: 'heart', comment: 'comment', repost: 'repost', follow: 'user', branch: 'branch', new_riff: 'feed',
+    like: 'heart', comment: 'comment', repost: 'repost', follow: 'user', follow_request: 'user', follow_accepted: 'check', branch: 'branch', new_riff: 'feed',
 }
 
 function dateLabel(value: string) {
@@ -60,7 +61,7 @@ export function NotificationInbox({ items: initialItems, userId }: { items: Noti
     return <div>
         <div className="mb-4 flex min-h-9 items-center justify-between gap-3">
             <p className="text-sm text-riff-muted">{unreadCount ? `${unreadCount} unread` : 'You’re all caught up'}</p>
-            {unreadCount > 0 && <button type="button" disabled={busy} onClick={() => void markAllRead()} className="text-sm font-medium text-riff-accent hover:underline disabled:opacity-50">{busy ? 'Updating…' : 'Mark all as read'}</button>}
+            {unreadCount > 0 && <button type="button" disabled={busy} onClick={() => void markAllRead()} className="text-sm font-medium text-riff-accent hover:underline disabled:opacity-50">{busy ? <>Updating <LoadingDots inline /></> : 'Mark all as read'}</button>}
         </div>
         {error && <p role="alert" className="mb-3 text-sm text-rose-300">{error}</p>}
         {items.length ? <ul className="divide-y divide-riff-outline overflow-hidden rounded-2xl border border-riff-outline bg-riff-surface">

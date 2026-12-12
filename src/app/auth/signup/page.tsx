@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { AuthShell } from '@/app/auth/auth-shell'
 import { createClient } from '@/lib/supabase/client'
 import { authErrorMessage } from '@/lib/auth-errors'
+import { LoadingDots } from '@/components/loading-dots'
 
 const inputClassName = 'w-full rounded-lg border border-white/10 bg-[#0c0c0f] px-3.5 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-riff-accent focus:ring-2 focus:ring-riff-accent/20'
 
@@ -118,7 +119,7 @@ export default function SignupPage() {
                         disabled={resending}
                         className="mt-3 rounded-lg px-3 py-2 text-sm font-medium text-riff-accent transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-riff-accent disabled:cursor-wait disabled:opacity-60"
                     >
-                        {resending ? 'Sending…' : 'Resend confirmation email'}
+                        {resending ? <>Sending <LoadingDots inline /></> : 'Resend confirmation email'}
                     </button>
                     {resendMessage && <p role="status" className="mt-3 text-sm text-zinc-400">{resendMessage}</p>}
                 </div>
@@ -203,7 +204,7 @@ export default function SignupPage() {
                     disabled={loading}
                     className="w-full rounded-lg bg-riff-accent px-4 py-2.5 text-sm font-semibold text-riff-accent-ink transition hover:bg-riff-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-riff-accent disabled:cursor-wait disabled:opacity-60"
                 >
-                    {loading ? 'Creating account…' : 'Create account'}
+                    {loading ? <>Creating account <LoadingDots inline /></> : 'Create account'}
                 </button>
             </form>
         </AuthShell>

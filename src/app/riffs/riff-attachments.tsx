@@ -1,10 +1,12 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RiffAttachment } from '@/lib/riffs/types'
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { getRiffMediaFilter } from '@/lib/riffs/media-editing'
+import { createClient } from '@/lib/supabase/client'
+import { LoadingDots } from '@/components/loading-dots'
 
 function readableSize(bytes: number) {
     if (bytes < 1024) return `${bytes} B`
@@ -14,6 +16,7 @@ function readableSize(bytes: number) {
 
 function DownloadLink({ file }: { file: RiffAttachment }) {
     if (file.mime_type === 'application/x-giphy') return <a href={file.public_url} target="_blank" rel="noreferrer" className="shrink-0 rounded-lg border border-riff-outline px-2.5 py-2 text-xs font-medium text-riff-accent hover:bg-riff-surface-2">Open on GIPHY</a>
+    if (!file.public_url) return null
     const url = `${file.public_url}${file.public_url.includes('?') ? '&' : '?'}download=${encodeURIComponent(file.filename)}`
     return <a href={url} className="shrink-0 rounded-lg border border-riff-outline px-2.5 py-2 text-xs font-medium text-riff-accent hover:bg-riff-surface-2">Download</a>
 }
@@ -102,8 +105,39 @@ function OtherAttachment({ file, expanded, toggleExpanded }: { file: RiffAttachm
 
 export function RiffAttachments({ attachments }: { attachments: RiffAttachment[] }) {
     const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+    const [signedResult, setSignedResult] = useState<{ key: string; urls: Record<string, string> } | null>(null)
+    const [signingFailure, setSigningFailure] = useState<{ key: string; message: string } | null>(null)
+    const supabase = useMemo(() => createClient(), [])
+    const storedFiles = useMemo(() => attachments.filter((file) => !file.storage_path.startsWith('external:')), [attachments])
+    const storageKey = storedFiles.map((file) => `${file.id}:${file.storage_path}`).join('|')
+
+    useEffect(() => {
+        let active = true
+        if (!storedFiles.length) return () => { active = false }
+        void Promise.all(storedFiles.map(async (file) => {
+            const { data, error } = await supabase.storage.from('riff-files').createSignedUrl(file.storage_path, 60 * 60)
+            if (error) throw error
+            return [file.id, data.signedUrl] as const
+        })).then((entries) => {
+            if (active) setSignedResult({ key: storageKey, urls: Object.fromEntries(entries) })
+        }).catch(() => {
+            if (active) setSigningFailure({ key: storageKey, message: 'Could not securely load Riff media. Refresh the page and try again.' })
+        })
+        return () => { active = false }
+    }, [storageKey, storedFiles, supabase])
+
     if (attachments.length === 0) return null
-    const ordered = [...attachments].sort((left, right) => (left.sort_order ?? 0) - (right.sort_order ?? 0))
+    const signedUrls = signedResult?.key === storageKey ? signedResult.urls : {}
+    const signingError = signingFailure?.key === storageKey ? signingFailure.message : ''
+    const signing = storedFiles.length > 0 && !signingError && storedFiles.some((file) => !signedUrls[file.id])
+    const ordered = [...attachments].map((file) => ({
+        ...file,
+        public_url: file.storage_path.startsWith('external:') ? file.public_url : signedUrls[file.id] ?? '',
+    })).sort((left, right) => (left.sort_order ?? 0) - (right.sort_order ?? 0))
+    if (signing || (storedFiles.length > 0 && !signingError && storedFiles.some((file) => !signedUrls[file.id]))) {
+        return <div role="status" className="mt-4 flex justify-center py-4"><LoadingDots label="Loading media securely" className="text-riff-accent" /></div>
+    }
+    if (signingError) return <p role="alert" className="mt-4 rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-4 py-3 text-sm text-rose-100">{signingError}</p>
     const slides = ordered.filter((file) => {
         const type = file.mime_type.toLowerCase()
         return (type.startsWith('image/') && type !== 'image/svg+xml') || type.startsWith('video/') || type === 'application/x-giphy'

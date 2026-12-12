@@ -2,10 +2,10 @@
 
 :root {
     --riff-bg: #0e110f;
-    --riff-surface: #151916;
-    --riff-surface-low: #111411;
-    --riff-surface-2: #1b201c;
-    --riff-surface-3: #232923;
+    --riff-surface: rgb(21 25 22 / 78%);
+    --riff-surface-low: rgb(17 20 17 / 68%);
+    --riff-surface-2: rgb(27 32 28 / 80%);
+    --riff-surface-3: rgb(35 41 35 / 86%);
     --riff-text: #f1f0e8;
     --riff-muted: #a4aaa0;
     --riff-faint: #727a71;
@@ -19,10 +19,10 @@
 
 :root[data-theme='midnight'] {
     --riff-bg: #0c1118;
-    --riff-surface: #131b25;
-    --riff-surface-low: #101720;
-    --riff-surface-2: #1a2531;
-    --riff-surface-3: #233140;
+    --riff-surface: rgb(19 27 37 / 78%);
+    --riff-surface-low: rgb(16 23 32 / 68%);
+    --riff-surface-2: rgb(26 37 49 / 80%);
+    --riff-surface-3: rgb(35 49 64 / 86%);
     --riff-text: #edf2f8;
     --riff-muted: #a2afbd;
     --riff-faint: #718092;
@@ -35,10 +35,10 @@
 
 :root[data-theme='plum'] {
     --riff-bg: #120e15;
-    --riff-surface: #1b151f;
-    --riff-surface-low: #151119;
-    --riff-surface-2: #251c2b;
-    --riff-surface-3: #302438;
+    --riff-surface: rgb(27 21 31 / 78%);
+    --riff-surface-low: rgb(21 17 25 / 68%);
+    --riff-surface-2: rgb(37 28 43 / 80%);
+    --riff-surface-3: rgb(48 36 56 / 86%);
     --riff-text: #f3edf5;
     --riff-muted: #b4a8b9;
     --riff-faint: #827487;
@@ -51,10 +51,10 @@
 
 :root[data-theme='ember'] {
     --riff-bg: #14100f;
-    --riff-surface: #1d1715;
-    --riff-surface-low: #171210;
-    --riff-surface-2: #29201d;
-    --riff-surface-3: #362923;
+    --riff-surface: rgb(29 23 21 / 78%);
+    --riff-surface-low: rgb(23 18 16 / 68%);
+    --riff-surface-2: rgb(41 32 29 / 80%);
+    --riff-surface-3: rgb(54 41 35 / 86%);
     --riff-text: #f4eee8;
     --riff-muted: #b8aaa0;
     --riff-faint: #88796f;
@@ -108,9 +108,78 @@ html {
 body {
     min-height: 100vh;
     margin: 0;
+    isolation: isolate;
     background: var(--riff-bg);
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
+}
+
+body::before {
+    position: fixed;
+    z-index: -1;
+    inset: -12px;
+    background-image:
+        url('/riff-grain.svg'),
+        url('/riff-branch-doodles.svg'),
+        radial-gradient(ellipse at 84% 12%, color-mix(in srgb, var(--riff-accent) 8%, transparent), transparent 38rem);
+    background-position: center, 72% 2rem, center;
+    background-repeat: repeat, repeat, no-repeat;
+    background-size: 180px 180px, 640px 640px, auto;
+    content: '';
+    filter: blur(8px);
+    opacity: 0.42;
+    pointer-events: none;
+    transform: scale(1.02);
+}
+
+main.bg-riff-bg {
+    background: transparent;
+}
+
+.riff-masonry {
+    columns: 1;
+    column-gap: 1.5rem;
+}
+
+.riff-masonry-item {
+    width: 100%;
+    margin-bottom: 1.5rem;
+    break-inside: avoid;
+}
+
+@media (min-width: 48rem) {
+    .riff-masonry {
+        columns: 2;
+    }
+}
+
+.riff-glass-surface {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 14%),
+        0 12px 36px rgb(0 0 0 / 12%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    backdrop-filter: blur(18px) saturate(135%);
+}
+
+.riff-glass-button {
+    border: 1px solid rgb(255 255 255 / 20%);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 15%), transparent 78%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), inset 0 -1px 0 rgb(0 0 0 / 12%);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
+}
+
+.riff-glass-button:hover {
+    filter: brightness(1.04);
+}
+
+.rounded-card.bg-riff-surface:not([role='alert']),
+.rounded-card.bg-riff-surface-low:not([role='alert']),
+.rounded-2xl.bg-riff-surface:not([role='alert']),
+.rounded-2xl.bg-riff-surface-low:not([role='alert']) {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%);
+    -webkit-backdrop-filter: blur(18px) saturate(130%);
+    backdrop-filter: blur(18px) saturate(130%);
 }
 
 button,
@@ -144,6 +213,7 @@ select {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+
 }
 
 ::selection {
@@ -179,6 +249,78 @@ select {
 .riff-link:hover {
     color: var(--riff-text);
     text-decoration-color: currentColor;
+}
+
+.riff-route-enter {
+    animation: riff-route-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.riff-route-exit {
+    animation: riff-route-exit 180ms ease-in both;
+}
+
+@keyframes riff-route-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes riff-route-exit {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.96);
+    }
+}
+
+.riff-landing-backdrop {
+    background: transparent;
+}
+
+.riff-glass-panel {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 13%);
+    background:
+        linear-gradient(135deg, rgb(255 255 255 / 10%), rgb(255 255 255 / 2%) 48%, rgb(255 255 255 / 5%)),
+        rgb(18 23 20 / 78%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 12%),
+        inset 0 0 32px rgb(255 255 255 / 2%),
+        0 30px 100px rgb(0 0 0 / 35%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    backdrop-filter: blur(22px) saturate(145%);
+}
+
+.riff-glass-panel::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(118deg, rgb(255 255 255 / 9%), transparent 28%, transparent 68%, rgb(255 255 255 / 3%));
+    content: '';
+    pointer-events: none;
+}
+
+.riff-glass-panel > * {
+    position: relative;
+}
+
+.riff-glass-branch {
+    border-color: rgb(255 255 255 / 13%);
+    background:
+        linear-gradient(140deg, rgb(255 255 255 / 7%), rgb(255 255 255 / 1%) 70%),
+        rgb(20 26 23 / 68%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%);
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
+    backdrop-filter: blur(16px) saturate(135%);
 }
 
 @keyframes riff-progress {

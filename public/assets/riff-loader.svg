@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 48" fill="none">
+  <style>
+    .track { stroke: #E8E9DF; stroke-width: 3; stroke-linecap: round; opacity: .2; }
+    .flow { stroke: #D9F36A; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: branch-flow 1.65s cubic-bezier(.45, 0, .35, 1) infinite; }
+    .flow--lower { animation-delay: .32s; }
+    .node { fill: #10110e; stroke: #D9F36A; stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: node-pulse 1.65s ease-in-out infinite; }
+    .node--upper { animation-delay: .35s; }
+    .node--lower { animation-delay: .68s; }
+    .split { fill: #D9F36A; }
+    @keyframes branch-flow {
+      0%, 12% { stroke-dashoffset: 100; opacity: .15; }
+      52%, 72% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: -100; opacity: .15; }
+    }
+    @keyframes node-pulse {
+      0%, 100% { opacity: .55; transform: scale(.82); }
+      40%, 68% { opacity: 1; transform: scale(1.18); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .node { animation: none; }
+      .flow { stroke-dashoffset: 0; opacity: 1; }
+      .node { transform: none; opacity: 1; }
+    }
+  </style>
+  <g class="track">
+    <path d="M10 24h18c10 0 10-11 20-11h22" />
+    <path d="M28 24c10 0 10 11 20 11h22" />
+  </g>
+  <path class="flow" pathLength="100" d="M10 24h18c10 0 10-11 20-11h22" />
+  <path class="flow flow--lower" pathLength="100" d="M28 24c10 0 10 11 20 11h22" />
+  <circle class="node" cx="10" cy="24" r="4" />
+  <circle class="split" cx="28" cy="24" r="2.3" />
+  <circle class="node node--upper" cx="68" cy="13" r="4" />
+  <circle class="node node--lower" cx="68" cy="35" r="4" />
+</svg>

@@ -10,6 +10,8 @@ import { Icon, type IconName } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { MarkdownEditor } from '@/components/markdown-editor'
 import { Textarea } from '@/components/ui/input'
+import { LoadingDots } from '@/components/loading-dots'
+import { scrollExpandedContentIntoView } from '@/lib/scroll'
 
 type CommentRow = { id: string; author_id: string; content: string; created_at: string }
 type ActionCircleItem = { key: string; label: string; disabled: boolean; icon: IconName; activeClass: string; onClick: () => void; count?: number; pressed?: boolean; gold?: boolean }
@@ -43,7 +45,7 @@ export function RiffFollowButton({ authorId }: { authorId: string }) {
         }
     }
 
-    return <button type="button" title={message || undefined} disabled={busy || loading || Boolean(loadError)} onClick={() => void toggleFollow()} className={`shrink-0 text-xs font-medium transition hover:text-riff-accent disabled:opacity-50 ${following ? 'text-riff-muted' : 'text-riff-accent'}`}>{busy ? '…' : following ? 'Following' : 'Follow'}</button>
+    return <button type="button" aria-label={busy ? following ? 'Unfollowing' : 'Following' : undefined} title={message || undefined} disabled={busy || loading || Boolean(loadError)} onClick={() => void toggleFollow()} className={`riff-glass-surface shrink-0 rounded-full border border-riff-outline bg-riff-surface/70 px-3 py-2 text-xs font-medium leading-none transition hover:text-riff-accent disabled:opacity-50 ${following ? 'text-riff-muted' : 'text-riff-accent'}`}>{busy ? <LoadingDots inline /> : following ? 'Following' : 'Follow'}</button>
 }
 
 export function RiffSocialActions({ riffId, authorId, content, kind, commentsEnabled, allowBranches, hasAttachments, floating = false }: {
@@ -77,6 +79,16 @@ export function RiffSocialActions({ riffId, authorId, content, kind, commentsEna
     const [postCardHeight, setPostCardHeight] = useState(0)
     const [overflowExpandedAtHeight, setOverflowExpandedAtHeight] = useState<number | null>(null)
     const actionRailRef = useRef<HTMLDivElement>(null)
+    const commentsSectionRef = useRef<HTMLElement>(null)
+
+    useEffect(() => {
+        if (!commentsOpen) return
+        const frame = window.requestAnimationFrame(() => {
+            const section = commentsSectionRef.current
+            if (section) scrollExpandedContentIntoView(section)
+        })
+        return () => window.cancelAnimationFrame(frame)
+    }, [commentsOpen, commentsLoading, comments.length, commentsError])
 
     useEffect(() => {
         const rail = actionRailRef.current
@@ -224,7 +236,7 @@ export function RiffSocialActions({ riffId, authorId, content, kind, commentsEna
     }
 
     const actionItems = [
-        ...(kind === 'riff' && allowBranches ? [{ key: 'riff-off', label: 'Riff off', disabled: false, icon: 'flame' as const, activeClass: '', gold: true, onClick: () => router.push(`/create?parent=${riffId}`) }] : []),
+        ...(kind === 'riff' && allowBranches ? [{ key: 'add-branch', label: 'Add a branch', disabled: false, icon: 'branch' as const, activeClass: '', gold: true, onClick: () => router.push(`/create?parent=${riffId}`) }] : []),
         { key: 'like', label: stats.liked ? 'Unlike' : 'Like', count: stats.likes, pressed: stats.liked, disabled: busy || loading, icon: 'heart' as const, activeClass: 'text-rose-300', onClick: () => void toggle('riff_likes', stats.liked, 'liked', 'likes') },
         ...(commentsEnabled ? [{ key: 'comment', label: commentsOpen ? 'Hide comments' : 'Comments', count: stats.comments, pressed: commentsOpen, disabled: loading, icon: 'comment' as const, activeClass: 'text-riff-accent', onClick: toggleComments }] : []),
         { key: 'repost', label: stats.reposted ? 'Undo repost' : 'Repost', count: stats.reposts, pressed: stats.reposted, disabled: busy || loading, icon: 'repost' as const, activeClass: 'text-riff-accent', onClick: () => void toggle('riff_reposts', stats.reposted, 'reposted', 'reposts') },
@@ -293,12 +305,12 @@ export function RiffSocialActions({ riffId, authorId, content, kind, commentsEna
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-500">
                 </div>
                 {message && <p role="status" className="mt-2 text-xs text-riff-accent-soft">{message}</p>}
-                {commentsEnabled && commentsOpen && <section id={`comments-${riffId}`} aria-label="Comments" className="mt-4 rounded-card border border-riff-outline bg-riff-surface-low p-4 sm:p-5">
+                {commentsEnabled && commentsOpen && <section ref={commentsSectionRef} id={`comments-${riffId}`} aria-label="Comments" className="mt-4 rounded-card border border-riff-outline bg-riff-surface-low p-4 sm:p-5">
                     <div className="mb-4 flex items-center justify-between gap-3">
                         <div><h3 className="text-sm font-semibold text-riff-text">Comments</h3><p className="mt-0.5 text-xs text-riff-muted">{stats.comments} {stats.comments === 1 ? 'comment' : 'comments'}</p></div>
                         <button type="button" onClick={() => setCommentsOpen(false)} className="rounded-lg px-2.5 py-1.5 text-xs text-riff-muted hover:bg-riff-surface-2 hover:text-riff-text">Close</button>
                     </div>
-                    {commentsLoading ? <p role="status" className="py-5 text-center text-sm text-riff-muted">Loading comments…</p> : commentsError ? <div role="alert" className="rounded-control border border-rose-300/15 bg-rose-300/[0.05] p-3 text-sm text-rose-100"><p>{commentsError}</p><button type="button" onClick={() => void loadComments(true)} className="mt-2 underline underline-offset-2">Try again</button></div> : comments.length ? <div className="max-h-[26rem] space-y-4 overflow-y-auto pr-1">{comments.map((comment) => <article key={comment.id} className="border-b border-riff-outline pb-3 last:border-0 last:pb-0"><div className="flex items-baseline justify-between gap-3"><p className="truncate text-xs font-semibold text-riff-text">{comment.author_name}</p><time dateTime={comment.created_at} className="shrink-0 text-[11px] text-riff-faint">{new Date(comment.created_at).toLocaleString()}</time></div><p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-riff-muted">{comment.content}</p><div className="mt-2 flex gap-3">{viewerId === comment.author_id ? <button type="button" disabled={busy} onClick={() => void removeComment(comment)} className="text-xs text-riff-faint hover:text-rose-200">Delete</button> : viewerId && <button type="button" onClick={() => { setReportTarget({ type: 'comment', id: comment.id }); setReportReason(''); setReportDetails(''); setMessage(''); setPanel('report') }} className="text-xs text-riff-faint hover:text-rose-200">Report</button>}</div></article>)}</div> : <p className="py-5 text-center text-sm text-riff-muted">Be the first to comment.</p>}
+                    {commentsLoading ? <p role="status" className="flex items-center justify-center gap-2 py-5 text-center text-sm text-riff-muted">Loading comments <LoadingDots inline /></p> : commentsError ? <div role="alert" className="rounded-control border border-rose-300/15 bg-rose-300/[0.05] p-3 text-sm text-rose-100"><p>{commentsError}</p><button type="button" onClick={() => void loadComments(true)} className="mt-2 underline underline-offset-2">Try again</button></div> : comments.length ? <div className="max-h-[26rem] space-y-4 overflow-y-auto pr-1">{comments.map((comment) => <article key={comment.id} className="border-b border-riff-outline pb-3 last:border-0 last:pb-0"><div className="flex items-baseline justify-between gap-3"><p className="truncate text-xs font-semibold text-riff-text">{comment.author_name}</p><time dateTime={comment.created_at} className="shrink-0 text-[11px] text-riff-faint">{new Date(comment.created_at).toLocaleString()}</time></div><p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-riff-muted">{comment.content}</p><div className="mt-2 flex gap-3">{viewerId === comment.author_id ? <button type="button" disabled={busy} onClick={() => void removeComment(comment)} className="text-xs text-riff-faint hover:text-rose-200">Delete</button> : viewerId && <button type="button" onClick={() => { setReportTarget({ type: 'comment', id: comment.id }); setReportReason(''); setReportDetails(''); setMessage(''); setPanel('report') }} className="text-xs text-riff-faint hover:text-rose-200">Report</button>}</div></article>)}</div> : <p className="py-5 text-center text-sm text-riff-muted">Be the first to comment.</p>}
                     {viewerId ? <form onSubmit={addComment} className="mt-4 flex items-end gap-2 border-t border-riff-outline pt-4"><Textarea aria-label="Write a comment" value={commentText} onChange={(event) => setCommentText(event.target.value)} maxLength={1000} rows={2} placeholder="Add to the conversation…" className="min-h-11 flex-1 resize-y" /><Button disabled={busy || !commentText.trim()} size="compact">Post</Button></form> : <p className="mt-4 border-t border-riff-outline pt-4 text-sm text-riff-muted"><Link href="/auth/login" className="text-riff-accent underline underline-offset-2">Sign in</Link> to join the conversation.</p>}
                 </section>}
                 </div>
@@ -320,12 +332,12 @@ export function RiffSocialActions({ riffId, authorId, content, kind, commentsEna
             </div>}
             {!floating && message && <p role="status" className="mt-2 text-xs text-riff-accent-soft">{message}</p>}
 
-            {!floating && commentsEnabled && commentsOpen && <section id={`comments-${riffId}`} aria-label="Comments" className="mt-4 rounded-card border border-riff-outline bg-riff-surface-low p-4 sm:p-5">
+            {!floating && commentsEnabled && commentsOpen && <section ref={commentsSectionRef} id={`comments-${riffId}`} aria-label="Comments" className="mt-4 rounded-card border border-riff-outline bg-riff-surface-low p-4 sm:p-5">
                 <div className="mb-4 flex items-center justify-between gap-3">
                     <div><h3 className="text-sm font-semibold text-riff-text">Comments</h3><p className="mt-0.5 text-xs text-riff-muted">{stats.comments} {stats.comments === 1 ? 'comment' : 'comments'}</p></div>
                     <button type="button" onClick={() => setCommentsOpen(false)} className="rounded-lg px-2.5 py-1.5 text-xs text-riff-muted hover:bg-riff-surface-2 hover:text-riff-text">Close</button>
                 </div>
-                {commentsLoading ? <p role="status" className="py-5 text-center text-sm text-riff-muted">Loading comments…</p> : commentsError ? <div role="alert" className="rounded-control border border-rose-300/15 bg-rose-300/[0.05] p-3 text-sm text-rose-100"><p>{commentsError}</p><button type="button" onClick={() => void loadComments(true)} className="mt-2 underline underline-offset-2">Try again</button></div> : comments.length ? <div className="max-h-[26rem] space-y-4 overflow-y-auto pr-1">{comments.map((comment) => <article key={comment.id} className="border-b border-riff-outline pb-3 last:border-0 last:pb-0"><div className="flex items-baseline justify-between gap-3"><p className="truncate text-xs font-semibold text-riff-text">{comment.author_name}</p><time dateTime={comment.created_at} className="shrink-0 text-[11px] text-riff-faint">{new Date(comment.created_at).toLocaleString()}</time></div><p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-riff-muted">{comment.content}</p><div className="mt-2 flex gap-3">{viewerId === comment.author_id ? <button type="button" disabled={busy} onClick={() => void removeComment(comment)} className="text-xs text-riff-faint hover:text-rose-200">Delete</button> : viewerId && <button type="button" onClick={() => { setReportTarget({ type: 'comment', id: comment.id }); setReportReason(''); setReportDetails(''); setMessage(''); setPanel('report') }} className="text-xs text-riff-faint hover:text-rose-200">Report</button>}</div></article>)}</div> : <p className="py-5 text-center text-sm text-riff-muted">Be the first to comment.</p>}
+                {commentsLoading ? <p role="status" className="flex items-center justify-center gap-2 py-5 text-center text-sm text-riff-muted">Loading comments <LoadingDots inline /></p> : commentsError ? <div role="alert" className="rounded-control border border-rose-300/15 bg-rose-300/[0.05] p-3 text-sm text-rose-100"><p>{commentsError}</p><button type="button" onClick={() => void loadComments(true)} className="mt-2 underline underline-offset-2">Try again</button></div> : comments.length ? <div className="max-h-[26rem] space-y-4 overflow-y-auto pr-1">{comments.map((comment) => <article key={comment.id} className="border-b border-riff-outline pb-3 last:border-0 last:pb-0"><div className="flex items-baseline justify-between gap-3"><p className="truncate text-xs font-semibold text-riff-text">{comment.author_name}</p><time dateTime={comment.created_at} className="shrink-0 text-[11px] text-riff-faint">{new Date(comment.created_at).toLocaleString()}</time></div><p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-riff-muted">{comment.content}</p><div className="mt-2 flex gap-3">{viewerId === comment.author_id ? <button type="button" disabled={busy} onClick={() => void removeComment(comment)} className="text-xs text-riff-faint hover:text-rose-200">Delete</button> : viewerId && <button type="button" onClick={() => { setReportTarget({ type: 'comment', id: comment.id }); setReportReason(''); setReportDetails(''); setMessage(''); setPanel('report') }} className="text-xs text-riff-faint hover:text-rose-200">Report</button>}</div></article>)}</div> : <p className="py-5 text-center text-sm text-riff-muted">Be the first to comment.</p>}
                 {viewerId ? <form onSubmit={addComment} className="mt-4 flex items-end gap-2 border-t border-riff-outline pt-4"><Textarea aria-label="Write a comment" value={commentText} onChange={(event) => setCommentText(event.target.value)} maxLength={1000} rows={2} placeholder="Add to the conversation…" className="min-h-11 flex-1 resize-y" /><Button disabled={busy || !commentText.trim()} size="compact">Post</Button></form> : <p className="mt-4 border-t border-riff-outline pt-4 text-sm text-riff-muted"><Link href="/auth/login" className="text-riff-accent underline underline-offset-2">Sign in</Link> to join the conversation.</p>}
             </section>}
 

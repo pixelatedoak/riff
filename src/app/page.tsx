@@ -1,19 +1,20 @@
-import { redirect } from 'next/navigation'
 import { BottomNavigation } from '@/app/bottom-navigation'
 import { RiffTree } from '@/app/riffs/riff-tree'
 import { createClient } from '@/lib/supabase/server'
 import type { RiffAuthor, RiffRecord } from '@/lib/riffs/types'
 import { PwaInstallPrompt } from '@/app/pwa-install-prompt'
+import Image from 'next/image'
 import { Icon } from '@/components/icon'
 import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
+import { LandingPage } from '@/app/landing-page'
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ feed?: string | string[]; before?: string | string[]; beforeId?: string | string[] }> }) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) redirect('/auth/login')
+    if (!user) return <LandingPage />
 
     const params = await searchParams
     const feedMode = (Array.isArray(params.feed) ? params.feed[0] : params.feed) === 'following' ? 'following' : 'latest'
@@ -25,7 +26,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ f
     let followedIds: string[] = []
     let followingError: string | null = null
     if (feedMode === 'following') {
-        const { data: follows, error: followError } = await supabase.from('riff_follows').select('followed_id').eq('follower_id', user.id)
+        const { data: follows, error: followError } = await supabase.from('riff_follows').select('followed_id').eq('follower_id', user.id).eq('status', 'accepted')
         if (followError) { followedIds = []; followingError = followError.message }
         else followedIds = [...new Set((follows ?? []).map((follow) => follow.followed_id))]
     }
@@ -84,38 +85,37 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ f
                     <section aria-labelledby="feed-title" className="min-w-0">
                         <header className="mb-6 flex items-end justify-between gap-4 border-b border-riff-outline pb-5 sm:mb-7 sm:pb-6">
                             <div>
-                                <p className="riff-overline">Your idea stream</p>
-                                <h1 id="feed-title" className="riff-page-heading mt-2">Feed</h1>
-                                <p className="mt-2 text-sm leading-6 text-riff-muted">Thoughts are better when they can grow.</p>
+                                <p className="riff-overline">Your feed</p>
+                                <h1 id="feed-title" className="mt-2 flex items-center gap-2 text-3xl font-semibold tracking-[-0.035em] text-riff-text sm:text-4xl"><Image src="/icons/riff-icon-remake-192.png" width={36} height={36} alt="" className="size-8 rounded-lg sm:size-9" />Riff</h1>
+                                <p className="mt-1 text-sm text-riff-muted">One spark. Many directions.</p>
                             </div>
-                            <Link href="/create" className={cn(buttonVariants({ size: 'compact' }), 'hidden shrink-0 sm:inline-flex')}><Icon name="plus" size={16} />Write</Link>
+                            <Link href="/create" className={cn(buttonVariants({ size: 'compact' }), 'hidden shrink-0 sm:inline-flex')}><Icon name="plus" size={16} />Start a Riff</Link>
                         </header>
 
                         <div className="mb-5 lg:hidden"><PwaInstallPrompt /></div>
 
-                        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-                            <div>
-                                <h2 className="text-base font-semibold text-riff-text">{feedMode === 'following' ? 'Following' : 'Latest'}</h2>
-                                <p className="mt-1 text-xs text-riff-faint">{feedMode === 'following' ? 'New from people you follow.' : 'Recent public thoughts from the community.'}</p>
-                            </div>
-                            <span className="text-xs text-riff-faint">{rootCount} {rootCount === 1 ? 'post' : 'posts'}</span>
+                        <div className="mb-4 flex items-center justify-between gap-3">
+                            <nav aria-label="Feed filter" className="inline-flex items-center gap-1 rounded-xl border border-riff-outline bg-riff-surface-low/70 p-1">
+                                <Link href="/" aria-current={feedMode === 'latest' ? 'page' : undefined} className={`min-h-9 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${feedMode === 'latest' ? 'bg-riff-surface-3 text-riff-text shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]' : 'text-riff-muted hover:bg-white/[0.04] hover:text-riff-text'}`}>Latest</Link>
+                                <Link href="/?feed=following" aria-current={feedMode === 'following' ? 'page' : undefined} className={`min-h-9 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${feedMode === 'following' ? 'bg-riff-surface-3 text-riff-text shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]' : 'text-riff-muted hover:bg-white/[0.04] hover:text-riff-text'}`}>Following</Link>
+                            </nav>
+                            <span className="text-xs text-riff-faint">{rootCount} {rootCount === 1 ? 'Riff' : 'Riffs'}</span>
                         </div>
-
-                        <nav aria-label="Feed filter" className="mb-4 inline-flex rounded-xl border border-riff-outline bg-riff-surface-low p-1">
-                            <Link href="/" aria-current={feedMode === 'latest' ? 'page' : undefined} className={cn(buttonVariants({ variant: feedMode === 'latest' ? 'secondary' : 'ghost', size: 'compact' }), 'min-h-9 border-transparent')}>Latest</Link>
-                            <Link href="/?feed=following" aria-current={feedMode === 'following' ? 'page' : undefined} className={cn(buttonVariants({ variant: feedMode === 'following' ? 'secondary' : 'ghost', size: 'compact' }), 'min-h-9 border-transparent')}>Following</Link>
-                        </nav>
 
                         {riffError ? (
                             <Card role="alert" className="border-rose-200/15 bg-rose-200/[0.04] p-4 text-sm leading-6 text-rose-100">Couldn’t load the feed. {riffError.message} Check the Riff database setup in Supabase.</Card>
                         ) : riffs.length > 0 ? (
                             <div><RiffTree riffs={riffs} authors={authors} attachments={attachmentData ?? []} /></div>
                         ) : (
-                            <Card className="flex min-h-56 flex-col items-center justify-center px-6 py-10 text-center">
-                                <span className="mb-4 flex size-11 items-center justify-center rounded-xl border border-riff-outline bg-riff-surface-2 text-riff-accent-soft"><Icon name="branch" size={21} /></span>
-                                <h3 className="text-base font-semibold text-riff-text">{feedMode === 'following' ? 'Your following feed is quiet' : 'Nothing has branched yet'}</h3>
-                                <p className="mt-2 max-w-sm text-sm leading-6 text-riff-muted">{feedMode === 'following' ? 'Follow people from their profiles to see their latest Riffs here.' : 'Start a post and invite others into the conversation.'}</p>
-                                <Link href="/create" className={cn(buttonVariants({ variant: 'secondary', size: 'compact' }), 'mt-5')}><Icon name="plus" size={15} />Start a Riff</Link>
+                            <Card className="flex min-h-72 flex-col items-center justify-center overflow-hidden px-6 py-10 text-center sm:px-10">
+                                <Image src={feedMode === 'following' ? '/assets/community.svg' : '/assets/empty-feed.svg'} width={128} height={96} alt="" className="mb-3 h-24 w-32 object-contain" />
+                                <p className="riff-overline">Make the first move</p>
+                                <h3 className="mt-2 text-xl font-semibold tracking-tight text-riff-text">{feedMode === 'following' ? 'Your next idea is waiting' : 'Every good thread starts somewhere'}</h3>
+                                <p className="mt-2 max-w-md text-sm leading-6 text-riff-muted">{feedMode === 'following' ? 'Find people to follow, or start a Riff of your own and invite someone to branch from it.' : 'Share a thought that’s still in progress. Someone else can take it somewhere you didn’t expect.'}</p>
+                                <div className="mt-6 flex flex-wrap justify-center gap-2">
+                                    <Link href="/create" className={cn(buttonVariants({ size: 'compact' }), 'min-h-10 rounded-xl px-4')}><Icon name="plus" size={15} />Start a Riff</Link>
+                                    <Link href="/explore" className={cn(buttonVariants({ variant: 'secondary', size: 'compact' }), 'min-h-10 rounded-xl px-4')}><Icon name="explore" size={15} />{feedMode === 'following' ? 'Find people and ideas' : 'Explore ideas'}</Link>
+                                </div>
                             </Card>
                         )}
 

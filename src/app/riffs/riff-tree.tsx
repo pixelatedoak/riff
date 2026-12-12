@@ -1,25 +1,13 @@
+import Link from 'next/link'
 import type { RiffAuthor, RiffRecord } from '@/lib/riffs/types'
 import type { RiffAttachment } from '@/lib/riffs/types'
-import { RiffPostCard } from '@/app/riffs/riff-post-card'
+import { RiffPostBody, RiffPostCard } from '@/app/riffs/riff-post-card'
+import { RiffBranchToggle } from '@/app/riffs/riff-branch-toggle'
 import { RiffSocialActions } from '@/app/riffs/riff-social-actions'
 import { RiffSocialProvider } from '@/app/riffs/riff-social-provider'
 import { Icon } from '@/components/icon'
 
-function BranchToggle({ count, children, defaultOpen = false }: { count: number; children: React.ReactNode; defaultOpen?: boolean }) {
-    if (count === 0) return null
-    return (
-        <details open={defaultOpen || undefined} className="group/branch-toggle mt-3 border-t border-riff-outline pt-3">
-            <summary className="flex min-h-9 w-fit cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-xs font-medium text-riff-muted transition hover:bg-riff-surface-2 hover:text-riff-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-riff-accent [&::-webkit-details-marker]:hidden">
-                <Icon name="branch" size={14} />
-                Show {count} {count === 1 ? 'branch' : 'branches'}
-                <Icon name="chevron-right" size={14} className="transition-transform group-open/branch-toggle:rotate-90" />
-            </summary>
-            <div className="mt-2">{children}</div>
-        </details>
-    )
-}
-
-export function RiffPosts({ riffs, authors, attachments = [] }: { riffs: RiffRecord[]; authors: RiffAuthor[]; attachments?: RiffAttachment[] }) {
+export function RiffPosts({ riffs, authors, attachments = [], masonry = false }: { riffs: RiffRecord[]; authors: RiffAuthor[]; attachments?: RiffAttachment[]; masonry?: boolean }) {
     const visibleRiffs = riffs.filter((riff) => !riff.deleted_at)
     const authorMap = new Map(authors.map((author) => [author.id, author]))
     const attachmentMap = new Map<string, RiffAttachment[]>()
@@ -29,16 +17,45 @@ export function RiffPosts({ riffs, authors, attachments = [] }: { riffs: RiffRec
 
     return (
         <RiffSocialProvider riffIds={visibleRiffs.map((riff) => riff.id)} authorIds={[...new Set(visibleRiffs.map((riff) => riff.author_id))]} parentIds={visibleRiffs.flatMap((riff) => riff.parent_riff_id ? [riff.parent_riff_id] : [])}>
-        <div className="space-y-3">
+        <div className={masonry ? 'riff-masonry' : 'space-y-3'}>
             {visibleRiffs.map((riff) => (
-                <div key={riff.id} data-riff-post-layout className="grid grid-cols-1 gap-x-3 lg:grid-cols-[3rem_minmax(0,1fr)_3rem]">
-                    <RiffPostCard post={riff} author={authorMap.get(riff.author_id)} branchCount={0} compact attachments={attachmentMap.get(riff.id) ?? []} className="col-start-1 row-start-1 self-start rounded-card border border-riff-outline bg-riff-surface px-4 py-3.5 lg:col-start-2" />
-                    <RiffSocialActions riffId={riff.id} authorId={riff.author_id} content={riff.content} kind={riff.kind} commentsEnabled={riff.comments_enabled !== false} allowBranches={riff.kind === 'riff' && riff.allow_branches !== false} hasAttachments={(attachmentMap.get(riff.id) ?? []).length > 0} floating />
+                <div key={riff.id} data-riff-post-layout className={`grid grid-cols-1 gap-x-3 ${masonry ? 'riff-masonry-item' : 'lg:grid-cols-[3rem_minmax(0,1fr)_3rem]'}`}>
+                    <RiffPostCard post={riff} author={authorMap.get(riff.author_id)} branchCount={0} compact attachments={attachmentMap.get(riff.id) ?? []} className={`col-start-1 row-start-1 self-start rounded-card border border-riff-outline bg-riff-surface px-4 py-3.5 ${masonry ? '' : 'lg:col-start-2'}`} />
+                    <RiffSocialActions riffId={riff.id} authorId={riff.author_id} content={riff.content} kind={riff.kind} commentsEnabled={riff.comments_enabled !== false} allowBranches={riff.kind === 'riff' && riff.allow_branches !== false} hasAttachments={(attachmentMap.get(riff.id) ?? []).length > 0} floating={!masonry} />
                 </div>
             ))}
         </div>
         </RiffSocialProvider>
     )
+}
+
+export function RiffReadOnlyPosts({ riffs, authors, attachments = [], masonry = false }: { riffs: RiffRecord[]; authors: RiffAuthor[]; attachments?: RiffAttachment[]; masonry?: boolean }) {
+    const visibleRiffs = riffs.filter((riff) => !riff.deleted_at)
+    const authorMap = new Map(authors.map((author) => [author.id, author]))
+    const attachmentMap = new Map<string, RiffAttachment[]>()
+    for (const attachment of attachments) attachmentMap.set(attachment.riff_id, [...(attachmentMap.get(attachment.riff_id) ?? []), attachment])
+
+    if (visibleRiffs.length === 0) return null
+
+    return <div className={masonry ? 'riff-masonry' : 'space-y-3'}>
+        {visibleRiffs.map((riff) => <article key={riff.id} className={`${masonry ? 'riff-masonry-item' : ''} rounded-card border border-riff-outline bg-riff-surface p-4 sm:p-5`}>
+            <RiffPostBody
+                post={riff}
+                author={authorMap.get(riff.author_id)}
+                branchCount={0}
+                compact
+                attachments={attachmentMap.get(riff.id) ?? []}
+                showFollow={false}
+                showOriginalQuote={false}
+                showBranchInvite={false}
+            />
+            <div className="mt-4 flex justify-end border-t border-riff-outline pt-3">
+                <Link href={`/r/${riff.id}`} className="inline-flex items-center gap-1.5 text-xs font-medium text-riff-accent-soft transition hover:text-riff-text">
+                    Read thread<Icon name="arrow-up-right" size={14} />
+                </Link>
+            </div>
+        </article>)}
+    </div>
 }
 
 export function RiffTree({ riffs, authors, rootId, attachments = [] }: { riffs: RiffRecord[]; authors: RiffAuthor[]; rootId?: string; attachments?: RiffAttachment[] }) {
@@ -67,7 +84,7 @@ export function RiffTree({ riffs, authors, rootId, attachments = [] }: { riffs: 
         return depth === 0 ? (
             <div key={post.id} data-riff-post-layout className="grid grid-cols-1 gap-x-3 lg:grid-cols-[3rem_minmax(0,1fr)_3rem]">
                 <RiffPostCard post={post} author={authorMap.get(post.author_id)} branchCount={countBranches(post.id)} compact={false} attachments={attachmentMap.get(post.id) ?? []} className="col-start-1 row-start-1 self-start rounded-card border border-riff-outline bg-riff-surface p-5 sm:p-6 lg:col-start-2">
-                    {children.length > 0 && <BranchToggle count={children.length} defaultOpen={Boolean(rootId)}>{children.map((child) => renderPost(child, depth + 1))}</BranchToggle>}
+                    {children.length > 0 && <RiffBranchToggle count={children.length} defaultOpen={Boolean(rootId)}>{children.map((child) => renderPost(child, depth + 1))}</RiffBranchToggle>}
                 </RiffPostCard>
                 {!post.deleted_at && <RiffSocialActions riffId={post.id} authorId={post.author_id} content={post.content} kind={post.kind} commentsEnabled={post.comments_enabled !== false} allowBranches={post.kind === 'riff' && post.allow_branches !== false} hasAttachments={(attachmentMap.get(post.id) ?? []).length > 0} floating />}
             </div>
@@ -76,7 +93,7 @@ export function RiffTree({ riffs, authors, rootId, attachments = [] }: { riffs: 
                 <span aria-hidden="true" className="absolute left-0 top-6 w-3 border-t border-riff-outline sm:w-4" />
                 <RiffPostCard post={post} author={authorMap.get(post.author_id)} branchCount={countBranches(post.id)} compact attachments={attachmentMap.get(post.id) ?? []} className="relative border-b border-riff-outline last:border-b-0">
                     {!post.deleted_at && <RiffSocialActions riffId={post.id} authorId={post.author_id} content={post.content} kind={post.kind} commentsEnabled={post.comments_enabled !== false} allowBranches={post.kind === 'riff' && post.allow_branches !== false} hasAttachments={(attachmentMap.get(post.id) ?? []).length > 0} />}
-                    {children.length > 0 && <BranchToggle count={children.length} defaultOpen={Boolean(rootId)}>{children.map((child) => renderPost(child, depth + 1))}</BranchToggle>}
+                    {children.length > 0 && <RiffBranchToggle count={children.length} defaultOpen={Boolean(rootId)}>{children.map((child) => renderPost(child, depth + 1))}</RiffBranchToggle>}
                 </RiffPostCard>
             </div>
         )

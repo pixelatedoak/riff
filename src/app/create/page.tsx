@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { notFound, redirect } from 'next/navigation'
 import { BottomNavigation } from '@/app/bottom-navigation'
 import { RiffComposer } from '@/app/create/riff-composer'
@@ -44,8 +45,11 @@ export default async function CreateRiffPage({ searchParams }: { searchParams: P
                     {parent ? 'Back to thread' : 'Cancel'}
                 </Link>
                 <div className="mb-6 mt-6 flex items-end justify-between gap-4 sm:mt-8">
-                    <div><p className="text-xs font-medium uppercase tracking-[0.16em] text-riff-faint">{parent ? 'Thread reply' : 'Create'}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-riff-text">{parent ? 'New branch' : 'New post'}</h1></div>
-                    <p className="hidden max-w-sm text-right text-sm text-riff-muted sm:block">{parent ? 'Add your perspective to this thread.' : 'Write a thought. Add media if you want.'}</p>
+                    <div><p className="text-xs font-medium uppercase tracking-[0.16em] text-riff-faint">{parent ? 'Thread reply' : 'Create'}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-riff-text">{parent ? 'Add a branch' : 'Start a thought'}</h1></div>
+                    <div className="hidden items-center gap-3 sm:flex">
+                        <p className="max-w-sm text-right text-sm text-riff-muted">{parent ? 'Take this Riff in a new direction.' : 'Choose a branching Riff or a standalone Black Riff.'}</p>
+                        {!parent && <Image src="/assets/create-post.svg" width={80} height={60} alt="" className="hidden shrink-0 md:block" />}
+                    </div>
                 </div>
                 <div>
                     <RiffComposer authorId={user.id} parent={parent} />

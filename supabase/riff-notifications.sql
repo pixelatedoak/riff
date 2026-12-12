@@ -4,7 +4,7 @@ create table if not exists public.riff_notifications (
     id uuid primary key default gen_random_uuid(),
     recipient_id uuid not null references auth.users(id) on delete cascade,
     actor_id uuid not null references auth.users(id) on delete cascade,
-    type text not null check (type in ('like', 'comment', 'repost', 'follow', 'branch', 'new_riff')),
+    type text not null check (type in ('like', 'comment', 'repost', 'follow', 'follow_request', 'follow_accepted', 'branch', 'new_riff')),
     source_id uuid not null,
     riff_id uuid references public.riffs(id) on delete cascade,
     created_at timestamptz not null default now(),
@@ -97,7 +97,13 @@ $$;
 create or replace function public.notify_riff_follow()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-    perform public.create_riff_notification(new.followed_id, new.follower_id, 'follow', new.followed_id, null);
+    if tg_op = 'INSERT' and new.status = 'pending' then
+        perform public.create_riff_notification(new.followed_id, new.follower_id, 'follow_request', gen_random_uuid(), null);
+    elsif tg_op = 'UPDATE' and old.status = 'pending' and new.status = 'accepted' then
+        perform public.create_riff_notification(new.follower_id, new.followed_id, 'follow_accepted', new.followed_id, null);
+    elsif tg_op = 'INSERT' and new.status = 'accepted' then
+        perform public.create_riff_notification(new.followed_id, new.follower_id, 'follow', new.followed_id, null);
+    end if;
     return new;
 end;
 $$;
@@ -113,7 +119,7 @@ begin
         insert into public.riff_notifications(recipient_id, actor_id, type, source_id, riff_id)
         select f.follower_id, new.author_id, 'new_riff', new.id, new.id
         from public.riff_follows f
-        where f.followed_id = new.author_id and f.follower_id <> new.author_id
+        where f.followed_id = new.author_id and f.follower_id <> new.author_id and f.status = 'accepted'
         on conflict (recipient_id, actor_id, type, source_id) do nothing;
     end if;
     return new;
@@ -131,6 +137,9 @@ create trigger riff_comment_notification after insert on public.riff_comments
     for each row execute function public.notify_riff_comment();
 drop trigger if exists riff_follow_notification on public.riff_follows;
 create trigger riff_follow_notification after insert on public.riff_follows
+    for each row execute function public.notify_riff_follow();
+drop trigger if exists riff_follow_accepted_notification on public.riff_follows;
+create trigger riff_follow_accepted_notification after update of status on public.riff_follows
     for each row execute function public.notify_riff_follow();
 drop trigger if exists riff_insert_notification on public.riffs;
 create trigger riff_insert_notification after insert on public.riffs

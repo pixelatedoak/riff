@@ -1,10 +1,13 @@
 import { ImageResponse } from 'next/og'
+import { getRiffLogoData } from '@/lib/riff-logo-data'
 
 export const alt = 'Riff — Ideas worth building on'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
-export default function Image() {
+export default async function Image() {
+    const riffLogo = await getRiffLogoData()
+
     return new ImageResponse(
         <div style={{
             width: '100%', height: '100%', display: 'flex', position: 'relative', overflow: 'hidden',
@@ -16,7 +19,7 @@ export default function Image() {
             <div style={{ position: 'absolute', width: 390, height: 390, right: -65, top: -125, borderRadius: 195, border: '1px solid rgba(214,189,130,0.12)' }} />
             <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: '100%', position: 'relative' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <div style={{ width: 44, height: 44, borderRadius: 15, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#d6bd82', color: '#211d13', fontSize: 25, fontWeight: 800 }}>r</div>
+                    <img src={riffLogo} alt="" width="44" height="44" style={{ width: 44, height: 44, borderRadius: 15, border: '1px solid rgba(217,243,106,0.16)' }} />
                     <div style={{ fontSize: 29, fontWeight: 700, letterSpacing: 1 }}>riff</div>
                     <div style={{ marginLeft: 12, borderLeft: '1px solid rgba(255,255,255,0.18)', paddingLeft: 18, color: '#a9aa9f', fontSize: 16 }}>A social space for ideas</div>
                 </div>

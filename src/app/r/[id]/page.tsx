@@ -82,6 +82,14 @@ export default async function RiffThreadPage({ params, searchParams }: RiffPageP
     const root = riffs.find((entry) => entry.id === requested.root_riff_id)
     const nextOffset = offset + branchPageSize
     const hasOlder = offset + (branchData?.length ?? 0) < (totalBranchCount ?? 0)
+    const rootIsBlackRiff = root?.kind === 'black'
+    const threadDescription = rootIsBlackRiff
+        ? 'Standalone post. Black Riffs do not branch; they are not private.'
+        : root?.allow_branches === false
+            ? 'Branching is turned off for this Riff.'
+            : totalBranchCount
+                ? `${totalBranchCount} branches · each takes the thought somewhere new.`
+                : 'No branches yet. Add the first.'
 
     return (
         <main className="min-h-dvh bg-transparent pb-28 text-zinc-100">
@@ -91,9 +99,9 @@ export default async function RiffThreadPage({ params, searchParams }: RiffPageP
                     Back to feed
                 </Link>
                 <div className="mb-5 mt-8">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-riff-accent">Riff thread</p>
-                    <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{root?.kind === 'black' ? 'Black Riff' : 'An open thought'}</h1>
-                    <p className="mt-1 text-sm text-zinc-500">{totalBranchCount ?? 0} {(totalBranchCount ?? 0) === 1 ? 'branch' : 'branches'}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-riff-accent">{rootIsBlackRiff ? 'Standalone post' : 'Branching thread'}</p>
+                    <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{rootIsBlackRiff ? 'Black Riff' : 'Riff'}</h1>
+                    <p className="mt-1 max-w-2xl text-sm leading-6 text-zinc-500">{threadDescription}</p>
                 </div>
 
                 <RiffTree riffs={riffs} authors={authors} rootId={requested.root_riff_id} attachments={attachmentData ?? []} />

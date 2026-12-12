@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Icon } from '@/components/icon'
+import { LoadingDots } from '@/components/loading-dots'
 import { getOrCreateConversation } from '@/lib/messages/client'
 
 export function MessageProfileButton({ currentUserId, profileId }: { currentUserId: string | null; profileId: string }) {
@@ -30,7 +31,7 @@ export function MessageProfileButton({ currentUserId, profileId }: { currentUser
 
     return <div className="flex flex-col items-start gap-1">
         <button type="button" disabled={busy} onClick={() => void openConversation()} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-riff-outline bg-riff-surface px-4 text-sm font-medium text-riff-text transition hover:bg-riff-surface-2 disabled:opacity-50">
-            <Icon name="message" size={15} />{busy ? 'Opening…' : 'Message'}
+            <Icon name="message" size={15} />{busy ? <>Opening <LoadingDots inline /></> : 'Message'}
         </button>
         {error && <p role="alert" className="max-w-56 text-xs text-rose-300">{error}</p>}
     </div>

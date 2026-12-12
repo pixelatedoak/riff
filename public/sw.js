@@ -1,10 +1,17 @@
-const CACHE_NAME = 'riff-static-v1'
+const CACHE_NAME = 'riff-static-v4'
 const SHELL_FILES = [
   '/offline.html',
   '/manifest.webmanifest',
-  '/icons/riff-192.png',
-  '/icons/riff-512.png',
-  '/icons/apple-touch-icon.png',
+  '/icons/riff-icon-remake-192.png',
+  '/icons/riff-icon-remake-512.png',
+  '/icons/riff-icon-remake-180.png',
+  '/assets/riff-loader.svg',
+  '/assets/branching-post.svg',
+  '/assets/riff-cards.svg',
+  '/assets/create-post.svg',
+  '/assets/community.svg',
+  '/assets/empty-feed.svg',
+  '/assets/idea-spark.svg',
 ]
 
 self.addEventListener('install', (event) => {
@@ -33,7 +40,7 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  const isImmutableAsset = url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.ico'
+  const isImmutableAsset = url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.ico'
   if (!isImmutableAsset) return
 
   const refresh = fetch(request).then((response) => {

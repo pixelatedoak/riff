@@ -25,8 +25,11 @@ export const metadata: Metadata = {
   },
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/icons/riff-192.png',
-    apple: '/icons/apple-touch-icon.png',
+    icon: [
+      { url: '/icons/riff-icon-remake-512.png', type: 'image/png', sizes: '512x512' },
+      { url: '/icons/riff-icon-remake-192.png', type: 'image/png', sizes: '192x192' },
+    ],
+    apple: '/icons/riff-icon-remake-180.png',
   },
   appleWebApp: {
     capable: true,

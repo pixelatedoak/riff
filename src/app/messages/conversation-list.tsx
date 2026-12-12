@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Icon } from '@/components/icon'
+import { LoadingDots } from '@/components/loading-dots'
 import { createClient } from '@/lib/supabase/client'
 
 export type ConversationListItem = {
@@ -132,7 +133,7 @@ export function ConversationList({ userId, conversations, preferencesNeedSetup =
                 <p id="delete-chat-description" className="mt-2 text-sm leading-6 text-riff-muted">It will disappear from your chat list. The other person will still have their copy.</p>
                 <div className="mt-5 flex justify-end gap-2">
                     <button type="button" onClick={() => setConfirming(null)} className="rounded-full border border-riff-outline px-4 py-2 text-sm text-riff-text transition hover:bg-riff-surface-2">Cancel</button>
-                    <button type="button" disabled={busyId === confirming.id} onClick={() => void savePreference(confirming, { hiddenAt: new Date().toISOString() })} className="rounded-full bg-riff-surface-3 px-4 py-2 text-sm font-medium text-riff-text transition hover:bg-riff-surface-2 disabled:opacity-50">{busyId === confirming.id ? 'Deleting…' : 'Delete chat'}</button>
+                    <button type="button" disabled={busyId === confirming.id} onClick={() => void savePreference(confirming, { hiddenAt: new Date().toISOString() })} className="rounded-full bg-riff-surface-3 px-4 py-2 text-sm font-medium text-riff-text transition hover:bg-riff-surface-2 disabled:opacity-50">{busyId === confirming.id ? <>Deleting <LoadingDots inline /></> : 'Delete chat'}</button>
                 </div>
             </section>
         </div>}

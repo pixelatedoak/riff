@@ -10,6 +10,8 @@ const typeLabels: Record<NotificationItem['type'], string> = {
     comment: 'commented on your Riff',
     repost: 'reposted your Riff',
     follow: 'followed you',
+    follow_request: 'requested to follow you',
+    follow_accepted: 'accepted your follow request',
     branch: 'riffed off your Riff',
     new_riff: 'posted a new Riff',
 }
@@ -44,7 +46,9 @@ export default async function NotificationsPage() {
         const excerpt = notification.type === 'comment'
             ? commentMap.get(notification.source_id)
             : riff?.content
-        const href = notification.type === 'follow' && profile?.username
+        const href = notification.type === 'follow_request'
+            ? '/profile'
+            : (notification.type === 'follow' || notification.type === 'follow_accepted') && profile?.username
             ? `/u/${profile.username}`
             : notification.riff_id ? `/r/${notification.riff_id}` : '/notifications'
         return {

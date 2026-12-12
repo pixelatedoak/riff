@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { CustomStickerArtwork } from '@/components/custom-sticker-artwork'
 import { Icon } from '@/components/icon'
+import { LoadingDots } from '@/components/loading-dots'
 import { createClient } from '@/lib/supabase/client'
 import { FUNNY_STICKERS, STICKER_PALETTES, type StickerDesign } from '@/lib/riffs/stickers'
 
@@ -75,7 +76,7 @@ export function StickerPickerPanel({ userId, onSelect, onClose }: { userId: stri
             </div>
             <div className="flex min-h-16 items-center justify-center rounded-xl bg-riff-bg p-2"><CustomStickerArtwork sticker={{ id: 'preview', label: text || 'Your sticker', text: text || 'YOUR TEXT', background: STICKER_PALETTES[paletteIndex].background, foreground: STICKER_PALETTES[paletteIndex].foreground }} className="h-auto w-48 max-w-full" /></div>
             {error && <p role="alert" className="text-xs leading-5 text-rose-300">{error}</p>}
-            <button type="submit" disabled={!text.trim() || saving} className="w-full rounded-full bg-riff-surface-3 px-4 py-2.5 text-sm font-medium text-riff-text transition hover:bg-riff-surface-2 disabled:opacity-50">{saving ? 'Saving…' : 'Save & use sticker'}</button>
+            <button type="submit" disabled={!text.trim() || saving} className="w-full rounded-full bg-riff-surface-3 px-4 py-2.5 text-sm font-medium text-riff-text transition hover:bg-riff-surface-2 disabled:opacity-50">{saving ? <>Saving <LoadingDots inline /></> : 'Save & use sticker'}</button>
         </form> : <div className="max-h-[min(54dvh,22rem)] overflow-y-auto p-3">
             {visibleStickers.length ? <div className="grid grid-cols-2 gap-2">
                 {visibleStickers.map((sticker) => <button key={sticker.id} type="button" onClick={() => onSelect(sticker)} className="flex min-h-[5.2rem] items-center justify-center rounded-xl bg-riff-surface-2 p-2 transition hover:bg-riff-surface-3 focus-visible:outline-2 focus-visible:outline-riff-accent"><CustomStickerArtwork sticker={sticker} className="h-auto w-full" /></button>)}

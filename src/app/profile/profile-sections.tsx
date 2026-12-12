@@ -5,6 +5,7 @@ import { RiffPosts } from '@/app/riffs/riff-tree'
 import type { RiffAuthor, RiffRecord } from '@/lib/riffs/types'
 import type { RiffAttachment } from '@/lib/riffs/types'
 import { createClient } from '@/lib/supabase/client'
+import { LoadingDots } from '@/components/loading-dots'
 import * as Tabs from '@radix-ui/react-tabs'
 
 export function ProfileSections({ sections, profileName, profileId, posts = [], authors = [], attachments = [], sortOrder = 'Newest first' }: {
@@ -101,7 +102,7 @@ export function ProfileSections({ sections, profileName, profileId, posts = [], 
                 {visiblePosts.length > 0 ? (
                     <RiffPosts riffs={visiblePosts} authors={isActivityTab ? activityAuthors : authors} attachments={(isActivityTab ? activityAttachments : attachments).filter((attachment) => visiblePosts.some((post) => post.id === attachment.riff_id))} />
                 ) : activityLoading ? (
-                    <div role="status" className="py-10 text-center text-sm text-zinc-500">Loading {sectionName}…</div>
+                    <div className="flex items-center justify-center py-10"><LoadingDots label={`Loading ${sectionName}`} className="text-riff-accent" /></div>
                 ) : (
                     <div className="flex min-h-32 flex-col items-center justify-center px-5 py-9 text-center">
                         <h3 className="text-sm font-medium text-zinc-300">No {sectionName} yet</h3>

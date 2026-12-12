@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import Image from 'next/image'
 import { BottomNavigation } from '@/app/bottom-navigation'
-import { RiffPosts } from '@/app/riffs/riff-tree'
+import { RiffPosts, RiffReadOnlyPosts } from '@/app/riffs/riff-tree'
 import { createClient } from '@/lib/supabase/server'
 import type { RiffAttachment, RiffAuthor, RiffRecord } from '@/lib/riffs/types'
 import { Icon } from '@/components/icon'
@@ -35,7 +35,6 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
     const pageSize = 20
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) redirect('/auth/login')
 
     let posts: RiffRecord[] = []
     let authors: RiffAuthor[] = []
@@ -114,12 +113,20 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
 
     const nextSearch = (nextPage: number) => `/explore?q=${encodeURIComponent(query)}&page=${nextPage}`
     const totalPages = Math.max(1, Math.ceil(totalMatches / pageSize))
+    const PostList = user ? RiffPosts : RiffReadOnlyPosts
 
     return (
-        <main className="min-h-dvh bg-riff-bg pb-[calc(6rem+env(safe-area-inset-bottom))] text-riff-text">
+        <main className={cn('min-h-dvh bg-riff-bg text-riff-text', user && 'pb-[calc(6rem+env(safe-area-inset-bottom))]')}>
+            {!user && <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 pt-5 sm:px-6 lg:max-w-5xl lg:px-10">
+                <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-riff-text"><Image src="/icons/riff-icon-remake-192.png" width={30} height={30} alt="" className="size-[30px] rounded-lg" />Riff</Link>
+                <nav aria-label="Account" className="flex items-center gap-2">
+                    <Link href="/auth/login" className="rounded-lg px-3 py-2 text-sm font-medium text-riff-muted transition hover:bg-riff-surface-2 hover:text-riff-text">Sign in</Link>
+                    <Link href="/auth/signup" className={cn(buttonVariants({ size: 'compact' }), 'min-h-9 rounded-lg')}>Join Riff</Link>
+                </nav>
+            </div>}
             <section className="mx-auto max-w-3xl px-4 pb-8 pt-7 sm:px-6 sm:pt-10 lg:max-w-5xl lg:px-10 lg:pt-14">
                 <header className="border-b border-riff-outline pb-5 sm:pb-6">
-                    <p className="riff-overline">Find people and ideas</p>
+                    <p className="riff-overline">{user ? 'Find people and ideas' : 'Public ideas in progress'}</p>
                     <h1 className="riff-page-heading mt-2">Explore</h1>
                     <form action="/explore" method="get" role="search" className="mt-5 flex gap-2">
                         <label className="relative min-w-0 flex-1">
@@ -130,6 +137,14 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
                         <button type="submit" className={buttonVariants({ size: 'default' })}>Search</button>
                     </form>
                 </header>
+
+                {!user && <aside className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-riff-outline bg-riff-surface-low/70 px-4 py-3">
+                    <div className="flex items-center gap-3">
+                        <Image src="/assets/riff-cards.svg" width={56} height={42} alt="" className="shrink-0" />
+                        <p className="text-sm text-riff-muted">Read public Riffs first. Join to like, reply, or branch.</p>
+                    </div>
+                    <Link href="/auth/signup" className="text-sm font-semibold text-riff-accent-soft transition hover:text-riff-text">Join the conversation</Link>
+                </aside>}
 
                 {query ? (
                     <section aria-label="Search results" className="mt-6">
@@ -154,7 +169,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
                             </div>
                         )}
                         <div className="mb-3 mt-6 flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Posts</h3><span className="text-xs text-riff-faint">{totalMatches} matches</span></div>
-                        {postError ? <Card role="alert" className="p-4 text-sm text-rose-100">Search could not finish: {postError}</Card> : posts.length ? <RiffPosts riffs={posts} authors={authors} attachments={attachments} /> : <Card className="p-6 text-center text-sm text-riff-muted">No posts matched that search.</Card>}
+                        {postError ? <Card role="alert" className="p-4 text-sm text-rose-100">Search could not finish: {postError}</Card> : posts.length ? <PostList riffs={posts} authors={authors} attachments={attachments} masonry /> : <Card className="p-6 text-center text-sm text-riff-muted">No posts matched that search.</Card>}
                         {!postError && totalPages > 1 && <nav aria-label="Search pages" className="mt-5 flex justify-between"><span>{page > 1 && <Link className={buttonVariants({ variant: 'secondary', size: 'compact' })} href={nextSearch(page - 1)}>Previous</Link>}</span><span>{page < totalPages && <Link className={buttonVariants({ variant: 'secondary', size: 'compact' })} href={nextSearch(page + 1)}>More results</Link>}</span></nav>}
                     </section>
                 ) : (
@@ -167,11 +182,11 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
                             </nav>
                         </div>
                         {exploreNote && <p className="mb-3 text-xs text-riff-faint">{exploreNote}</p>}
-                        {postError ? <Card role="alert" className="p-4 text-sm text-rose-100">Couldn’t load Explore: {postError}</Card> : posts.length ? <RiffPosts riffs={posts} authors={authors} attachments={attachments} /> : <Card className="p-8 text-center text-sm text-riff-muted">Nothing to explore yet. Check back after people start posting.</Card>}
+                        {postError ? <Card role="alert" className="p-4 text-sm text-rose-100">Couldn’t load Explore: {postError}</Card> : posts.length ? <PostList riffs={posts} authors={authors} attachments={attachments} masonry /> : <Card className="p-8 text-center text-sm text-riff-muted">{user ? 'Nothing to explore yet. Check back after people start posting.' : 'No public Riffs yet. Join and start the first conversation.'}</Card>}
                     </section>
                 )}
             </section>
-            <BottomNavigation active="explore" />
+            {user && <BottomNavigation active="explore" />}
         </main>
     )
 }

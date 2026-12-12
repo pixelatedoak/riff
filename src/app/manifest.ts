@@ -15,13 +15,13 @@ export default function manifest(): MetadataRoute.Manifest {
         theme_color: '#10110e',
         categories: ['social', 'lifestyle'],
         icons: [
-            { src: '/icons/riff-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-            { src: '/icons/riff-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
-            { src: '/icons/riff-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            { src: '/icons/riff-icon-remake-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/icons/riff-icon-remake-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/icons/riff-icon-remake-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         shortcuts: [
-            { name: 'Start a Riff', short_name: 'New Riff', url: '/create', icons: [{ src: '/icons/riff-192.png', sizes: '192x192', type: 'image/png' }] },
-            { name: 'My profile', short_name: 'Profile', url: '/profile', icons: [{ src: '/icons/riff-192.png', sizes: '192x192', type: 'image/png' }] },
+            { name: 'Start a Riff', short_name: 'New Riff', url: '/create', icons: [{ src: '/icons/riff-icon-remake-192.png', sizes: '192x192', type: 'image/png' }] },
+            { name: 'My profile', short_name: 'Profile', url: '/profile', icons: [{ src: '/icons/riff-icon-remake-192.png', sizes: '192x192', type: 'image/png' }] },
         ],
     }
 }

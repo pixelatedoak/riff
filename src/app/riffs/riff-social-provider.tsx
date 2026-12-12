@@ -66,7 +66,7 @@ export function RiffSocialProvider({ riffIds, authorIds, parentIds = [], childre
                 }
             } else if (active) setOriginalById({})
             if (user && authorIds.length) {
-                const { data, error } = await supabase.from('riff_follows').select('followed_id').eq('follower_id', user.id).in('followed_id', authorIds.filter((id) => id !== user.id))
+                const { data, error } = await supabase.from('riff_follows').select('followed_id, status').eq('follower_id', user.id).eq('status', 'accepted').in('followed_id', authorIds.filter((id) => id !== user.id))
                 if (error) throw error
                 if (active) {
                     const knownAuthors = authorIds.filter((id) => id !== user.id)

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { authErrorMessage } from '@/lib/auth-errors'
 import { SignOutButton } from '@/app/signout-button'
+import { LoadingDots } from '@/components/loading-dots'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -68,7 +69,7 @@ export function AccountSettings({ email }: { email: string }) {
                 <p className="mt-1 text-sm text-riff-muted">Used to sign in and recover your account.</p>
                 <form onSubmit={updateEmail} className="mt-4">
                     <label htmlFor="account-email" className="block text-sm text-riff-muted">Email<Input id="account-email" type="email" autoComplete="email" required value={nextEmail} onChange={(event) => setNextEmail(event.target.value)} className={fieldClassName} /></label>
-                    <Button variant="secondary" disabled={busy !== null || nextEmail.trim().toLowerCase() === email.toLowerCase()} className="mt-4">{busy === 'email' ? 'Sending…' : 'Update email'}</Button>
+                    <Button variant="secondary" disabled={busy !== null || nextEmail.trim().toLowerCase() === email.toLowerCase()} className="mt-4">{busy === 'email' ? <>Sending <LoadingDots inline /></> : 'Update email'}</Button>
                 </form>
             </section>
 
@@ -78,7 +79,7 @@ export function AccountSettings({ email }: { email: string }) {
                 <form onSubmit={updatePassword} className="mt-4 space-y-3">
                     <label htmlFor="settings-password" className="block text-sm text-riff-muted">New password<Input id="settings-password" type="password" minLength={8} autoComplete="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} className={fieldClassName} /></label>
                     <label htmlFor="settings-password-confirm" className="block text-sm text-riff-muted">Confirm password<Input id="settings-password-confirm" type="password" minLength={8} autoComplete="new-password" required value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} className={fieldClassName} /></label>
-                    <Button disabled={busy !== null}>{busy === 'password' ? 'Saving…' : 'Change password'}</Button>
+                    <Button disabled={busy !== null}>{busy === 'password' ? <>Saving <LoadingDots inline /></> : 'Change password'}</Button>
                 </form>
                 <p className="mt-4 text-xs text-zinc-500">Forgot your current password? <Link href="/auth/forgot-password" className="text-riff-accent-soft hover:text-riff-accent-hover">Send a reset link</Link></p>
             </section>

@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { Icon } from '@/components/icon'
+import { LoadingDots } from '@/components/loading-dots'
 
 type FollowTab = 'followers' | 'following'
 type FollowProfile = { id: string; username: string | null; full_name: string | null; avatar_url: string | null }
@@ -30,29 +31,18 @@ export function FollowCounts({ profileId, username, followers, following }: {
         setError('')
         const offset = append && tab === loadedTab ? profiles.length : 0
         const supabase = createClient()
-        const query = tab === 'followers'
-            ? supabase.from('riff_follows').select('follower_id, followed_id, created_at').eq('followed_id', profileId)
-            : supabase.from('riff_follows').select('follower_id, followed_id, created_at').eq('follower_id', profileId)
-        const { data: rows, error: rowsError } = await query.order('created_at', { ascending: false }).range(offset, offset + PAGE_SIZE - 1)
+        const { data: rows, error: rowsError } = await supabase.rpc('get_profile_connections', {
+            p_profile_id: profileId,
+            p_direction: tab,
+            p_offset: offset,
+            p_limit: PAGE_SIZE,
+        })
         if (rowsError) {
             setError('Could not load this list. Try again.')
             setLoading(false)
             return
         }
-        const ids = (rows ?? []).map((row) => tab === 'followers' ? row.follower_id : row.followed_id)
-        const { data: people, error: peopleError } = ids.length
-            ? await supabase.from('profiles').select('id, username, full_name, avatar_url').in('id', ids)
-            : { data: [], error: null }
-        if (peopleError) {
-            setError('Could not load these profiles. Try again.')
-            setLoading(false)
-            return
-        }
-        const peopleById = new Map(((people ?? []) as FollowProfile[]).map((person) => [person.id, person]))
-        const page = ids.flatMap((id) => {
-            const person = peopleById.get(id)
-            return person ? [person] : []
-        })
+        const page = (rows ?? []) as FollowProfile[]
         setProfiles((current) => append && tab === loadedTab ? [...current, ...page] : page)
         setLoadedTab(tab)
         setHasMore((rows ?? []).length === PAGE_SIZE)
@@ -98,7 +88,7 @@ export function FollowCounts({ profileId, username, followers, following }: {
                             </div>
                             return <div key={person.id}>{person.username ? <Link href={`/u/${encodeURIComponent(person.username)}`} onClick={() => setOpen(false)}>{row}</Link> : row}</div>
                         })}
-                        {loading && <p role="status" className="px-3 py-5 text-center text-sm text-riff-muted">Loading…</p>}
+                        {loading && <p className="flex items-center justify-center py-5"><LoadingDots label={`Loading ${activeTab}`} className="text-riff-accent" /></p>}
                         {error && <p role="alert" className="px-3 py-5 text-center text-sm text-rose-200">{error}</p>}
                         {!loading && !error && profiles.length === 0 && <p className="px-3 py-10 text-center text-sm text-riff-muted">No {activeTab} yet.</p>}
                         {!loading && !error && hasMore && <button type="button" onClick={() => void load(activeTab, true)} className="my-2 w-full rounded-xl px-3 py-2.5 text-sm font-medium text-riff-accent hover:bg-riff-surface-2">Load more</button>}

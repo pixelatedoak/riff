@@ -21,7 +21,7 @@ export const getRiffPreviewData = cache(async (id: string): Promise<RiffPreviewD
 
     const [{ data: author }, { data: attachments, count: attachmentCount }] = await Promise.all([
         supabase.from('profiles').select('username, full_name').eq('id', post.author_id).maybeSingle(),
-        supabase.from('riff_attachments').select('public_url, mime_type', { count: 'exact' }).eq('riff_id', post.id).order('sort_order', { ascending: true }).limit(10),
+        supabase.from('riff_attachments').select('storage_path, public_url, mime_type', { count: 'exact' }).eq('riff_id', post.id).order('sort_order', { ascending: true }).limit(10),
     ])
     const authorName = author?.full_name || (author?.username ? `@${author.username}` : 'A Riff user')
     const content = String(post.content ?? '').replace(/\s+/g, ' ').trim()
@@ -32,12 +32,12 @@ export const getRiffPreviewData = cache(async (id: string): Promise<RiffPreviewD
     let imageUrl: string | null = null
     const firstImage = attachments?.find((attachment) => ['image/jpeg', 'image/png'].includes(attachment.mime_type.toLowerCase()))
     if (firstImage) {
-        try {
-            const mediaUrl = new URL(firstImage.public_url)
-            const storageOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin : ''
-            if (storageOrigin && mediaUrl.origin === storageOrigin && mediaUrl.pathname.includes('/storage/v1/object/public/')) imageUrl = mediaUrl.toString()
-        } catch {
-            imageUrl = null
+        if (firstImage.storage_path.startsWith('external:')) {
+            imageUrl = firstImage.public_url
+        } else {
+            const { data: signedImage, error } = await supabase.storage.from('riff-files').createSignedUrl(firstImage.storage_path, 60 * 60)
+            if (error) throw error
+            imageUrl = signedImage.signedUrl
         }
     }
     return { id: post.id, authorName, content, description, kind: post.kind as 'riff' | 'black', attachmentCount: attachmentCount ?? 0, imageUrl }

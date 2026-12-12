@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react'
 import { Icon } from '@/components/icon'
+import { LoadingDots } from '@/components/loading-dots'
 
 type GiphyGif = {
     id: string
@@ -75,7 +76,7 @@ export function GifPicker({ disabled, onAddGif, apiKey, keyName, buttonLabel = '
                 <button type="button" aria-label="Close GIF picker" onClick={() => setOpen(false)} className="rounded-full p-1.5 text-riff-muted hover:bg-riff-surface-2 hover:text-riff-text"><Icon name="close" size={15} /></button>
             </div>
             <div className="max-h-[min(60dvh,26rem)] overflow-y-auto p-3">
-                {!apiKey ? <p className="py-7 text-center text-sm leading-6 text-riff-muted">Add <code className="text-riff-accent-soft">{keyName}</code> to your local and Vercel environment settings to enable GIF search.</p> : loading && gifs.length === 0 ? <p role="status" className="py-10 text-center text-sm text-riff-muted">Finding GIFs…</p> : error && gifs.length === 0 ? <p role="status" className="py-8 text-center text-sm text-riff-muted">{error}</p> : <div className="grid grid-cols-3 gap-2">
+                {!apiKey ? <p className="py-7 text-center text-sm leading-6 text-riff-muted">Add <code className="text-riff-accent-soft">{keyName}</code> to your local and Vercel environment settings to enable GIF search.</p> : loading && gifs.length === 0 ? <p role="status" className="flex items-center justify-center gap-2 py-10 text-center text-sm text-riff-muted">Finding GIFs <LoadingDots inline /></p> : error && gifs.length === 0 ? <p role="status" className="py-8 text-center text-sm text-riff-muted">{error}</p> : <div className="grid grid-cols-3 gap-2">
                     {gifs.map((gif) => {
                         const previewUrl = gif.images?.fixed_width?.url ?? gif.images?.downsized?.url
                         return previewUrl ? <button key={gif.id} type="button" disabled={disabled} aria-label={`Add GIF: ${gif.title || 'Animated GIF'}`} onClick={() => selectGif(gif)} className="group aspect-square overflow-hidden rounded-lg bg-riff-surface-2 focus-visible:outline-2 focus-visible:outline-riff-accent">

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AuthShell } from '@/app/auth/auth-shell'
 import { createClient } from '@/lib/supabase/client'
+import { LoadingDots } from '@/components/loading-dots'
 
 function subscribeToAuthUrl(callback: () => void) {
     window.addEventListener('hashchange', callback)
@@ -130,7 +131,7 @@ export default function LoginPage() {
                     disabled={loading}
                     className="w-full rounded-lg bg-riff-accent px-4 py-2.5 text-sm font-semibold text-riff-accent-ink transition hover:bg-riff-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-riff-accent disabled:cursor-wait disabled:opacity-60"
                 >
-                    {loading ? 'Signing in…' : 'Sign in'}
+                    {loading ? <>Signing in <LoadingDots inline /></> : 'Sign in'}
                 </button>
                 <div className="text-right"><Link href="/auth/forgot-password" className="text-xs text-zinc-500 hover:text-riff-accent-hover">Forgot password?</Link></div>
             </form>

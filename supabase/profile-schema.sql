@@ -6,6 +6,7 @@ alter table public.profiles
     add column if not exists pronouns text,
     add column if not exists description text not null default '',
     add column if not exists links text[] not null default '{}'::text[],
+    add column if not exists is_private boolean not null default false,
     add column if not exists updated_at timestamptz not null default now();
 
 create unique index if not exists profiles_username_lower_unique
@@ -36,6 +37,7 @@ create policy "Users can update own profile"
     with check ((select auth.uid()) = id);
 
 revoke all on table public.profiles from public, anon, authenticated;
-grant select on table public.profiles to anon, authenticated;
-grant insert, update on table public.profiles to authenticated;
+grant select (id, username, full_name, avatar_url, is_private) on table public.profiles to anon, authenticated;
+grant insert (id, username, full_name, avatar_url, is_private) on table public.profiles to authenticated;
+grant update (username, full_name, avatar_url, is_private) on table public.profiles to authenticated;
 grant all on table public.profiles to service_role;

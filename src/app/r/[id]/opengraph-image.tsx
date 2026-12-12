@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og'
 import { getRiffPreviewData } from '@/lib/riffs/preview'
+import { getRiffLogoData } from '@/lib/riff-logo-data'
 
 export const alt = 'A Riff shared on Riff'
 export const size = { width: 1200, height: 630 }
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic'
 export default async function Image({ params }: { params?: Promise<{ id: string }> }) {
     const { id } = params ? await params : { id: '' }
     const preview = /^[0-9a-f-]{36}$/i.test(id) ? await getRiffPreviewData(id) : null
+    const riffLogo = await getRiffLogoData()
     const title = preview?.content || 'A thought, ready to branch.'
     const excerpt = title.length > 180 ? `${title.slice(0, 177).trimEnd()}…` : title
     const author = preview?.authorName ?? 'A Riff user'
@@ -28,7 +30,7 @@ export default async function Image({ params }: { params?: Promise<{ id: string 
             <div style={{ position: 'absolute', width: 350, height: 350, right: -55, bottom: -180, borderRadius: 175, border: '1px solid rgba(214,189,130,0.12)' }} />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div style={{ width: 38, height: 38, borderRadius: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#d6bd82', color: '#211d13', fontSize: 22, fontWeight: 800 }}>r</div>
+                    <img src={riffLogo} alt="" width="38" height="38" style={{ width: 38, height: 38, borderRadius: 13, border: '1px solid rgba(217,243,106,0.16)' }} />
                     <div style={{ fontSize: 25, fontWeight: 700, letterSpacing: 1 }}>riff</div>
                 </div>
                 <div style={{ border: '1px solid rgba(214,189,130,0.3)', borderRadius: 20, padding: '9px 16px', color: '#ddca9c', fontSize: 13, letterSpacing: 1.5 }}>{label}</div>
