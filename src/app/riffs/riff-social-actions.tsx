@@ -295,13 +295,13 @@ export function RiffSocialActions({ riffId, authorId, content, kind, commentsEna
                 {viewerId && viewerId !== authorId && <aside aria-label="Post report" className="col-start-1 row-start-1 hidden justify-center pt-3 lg:flex">
                     <button type="button" aria-label="Report post" title="Report post" onClick={() => { setReportTarget({ type: 'riff', id: riffId }); setReportReason(''); setReportDetails(''); setMessage(''); setPanel('report') }} className={circleClass}><Icon name="flag" size={16} /></button>
                 </aside>}
-                <aside ref={actionRailRef} aria-label="Post interactions" className="col-start-3 row-start-1 hidden self-stretch lg:flex lg:justify-center" style={{ height: actionRailHeight || undefined, transition: 'height 280ms ease' }}>
+                <aside ref={actionRailRef} aria-label="Post interactions" className="absolute right-0 top-0 hidden w-12 lg:flex lg:justify-center" style={{ height: actionRailHeight || undefined, transition: 'height 280ms ease' }}>
                     <div id={`riff-actions-${riffId}`} className={`flex flex-col items-center ${compactRail ? 'gap-2 pt-2' : 'gap-3 pt-3'}`}>
                         {(hasActionOverflow && isOverflowExpanded ? overflowItems : hasActionOverflow ? visibleActionItems : overflowItems).map((item) => renderActionCircle(item))}
                         {hasActionOverflow && <button type="button" aria-label={isOverflowExpanded ? 'Collapse post actions' : 'Show more post actions'} aria-expanded={isOverflowExpanded} aria-controls={`riff-actions-${riffId}`} onClick={() => setOverflowExpandedAtHeight(isOverflowExpanded ? null : postCardHeight)} className={circleClass}><Icon name={isOverflowExpanded ? 'close' : 'menu'} size={18} className="transition-transform duration-300" /></button>}
                     </div>
                 </aside>
-                <div className="col-start-1 row-start-3 mt-3 min-w-0 lg:col-start-2 lg:col-span-2 lg:row-start-2">
+                <div className="col-start-1 row-start-3 mt-3 min-w-0 lg:col-start-2 lg:col-span-1 lg:row-start-2 lg:mt-0">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-500">
                 </div>
                 {message && <p role="status" className="mt-2 text-xs text-riff-accent-soft">{message}</p>}

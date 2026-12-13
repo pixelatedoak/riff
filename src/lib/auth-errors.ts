@@ -8,6 +8,10 @@ export function authErrorMessage(error: AuthErrorLike, action: 'signup' | 'resen
         return 'Supabase has temporarily limited email sending. Wait a little before retrying. For regular signups, connect a custom email provider in Supabase Auth.'
     }
 
+    if (code === 'over_request_rate_limit' || /too many requests|rate limit|status 429/i.test(message)) {
+        return 'Supabase has temporarily rate-limited authentication requests. Wait a little before retrying.'
+    }
+
     if (action === 'signup' && /database error saving new user/i.test(message)) {
         return 'That username may already be taken. Try another username.'
     }

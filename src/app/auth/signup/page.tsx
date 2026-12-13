@@ -48,7 +48,7 @@ export default function SignupPage() {
                 .eq('username', normalizedUsername)
                 .maybeSingle()
             if (lookupError) {
-                setError('Could not check that username. Please try again.')
+                setError(`Could not check that username: ${lookupError.message}`)
                 return
             }
             if (existingUsername) {
@@ -71,8 +71,11 @@ export default function SignupPage() {
             }
 
             setSuccess(true)
-        } catch {
-            setError('Could not reach the signup service. Check your connection and try again.')
+        } catch (signupError) {
+            const message = signupError instanceof Error ? signupError.message : ''
+            setError(message
+                ? `Could not reach the signup service: ${message}`
+                : 'Could not reach the signup service. Check your connection and try again.')
         } finally {
             setLoading(false)
         }
@@ -92,8 +95,11 @@ export default function SignupPage() {
             })
 
             setResendMessage(error ? authErrorMessage(error, 'resend') : 'A new confirmation link has been sent.')
-        } catch {
-            setResendMessage('Could not reach the signup service. Check your connection and try again.')
+        } catch (resendError) {
+            const message = resendError instanceof Error ? resendError.message : ''
+            setResendMessage(message
+                ? `Could not resend confirmation: ${message}`
+                : 'Could not reach the signup service. Check your connection and try again.')
         } finally {
             setResending(false)
         }

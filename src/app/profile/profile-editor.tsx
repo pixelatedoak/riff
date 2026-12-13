@@ -348,19 +348,19 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
                     <span>Settings</span>
                 </Link>
                 <details className="group relative">
-                    <summary aria-label="Profile options" title="Profile options" className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-white/10 text-zinc-400 transition hover:bg-white/5 hover:text-white [&::-webkit-details-marker]:hidden">
+                    <summary aria-label="Profile options" title="Profile options" className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-riff-outline text-riff-muted transition hover:bg-riff-surface-2 hover:text-riff-text [&::-webkit-details-marker]:hidden">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-[18px]">
                             <circle cx="5" cy="12" r="1.5" />
                             <circle cx="12" cy="12" r="1.5" />
                             <circle cx="19" cy="12" r="1.5" />
                         </svg>
                     </summary>
-                    <div className="absolute right-0 top-11 z-10 min-w-48 rounded-xl border border-white/10 bg-[#19191e] p-2 shadow-xl">
-                        <button type="button" onClick={copyProfileLink} disabled={!profile.username} className="w-full rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:text-zinc-600">
+                    <div className="absolute right-0 top-11 z-10 min-w-48 rounded-xl border border-riff-outline bg-riff-surface-2 p-2 shadow-xl">
+                        <button type="button" onClick={copyProfileLink} disabled={!profile.username} className="w-full rounded-lg px-3 py-2 text-left text-sm text-riff-muted hover:bg-riff-surface-3 hover:text-riff-text disabled:cursor-not-allowed disabled:text-riff-faint">
                             {copied ? 'Link copied' : 'Copy profile link'}
                         </button>
-                        {isModerator && <Link href="/moderation" className="block rounded-lg px-3 py-2 text-sm text-zinc-300 hover:bg-white/5 hover:text-white">Moderation inbox</Link>}
-                        <div className="my-1 border-t border-white/10" />
+                        {isModerator && <Link href="/moderation" className="block rounded-lg px-3 py-2 text-sm text-riff-muted hover:bg-riff-surface-3 hover:text-riff-text">Moderation inbox</Link>}
+                        <div className="my-1 border-t border-riff-outline" />
                         <SignOutButton />
                     </div>
                 </details>
@@ -509,9 +509,9 @@ export function ProfileEditor({ initialProfile, loadError, initialPosts, authors
                     </div>
                     <label className="shrink-0 text-xs text-zinc-500">
                         <span className="sr-only">Sort activity</span>
-                        <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as SortOrder)} className="rounded-lg border border-white/10 bg-[#141417] px-2.5 py-2 text-xs text-zinc-300 outline-none focus:border-riff-accent">
-                            <option>Newest first</option>
-                            <option>Oldest first</option>
+                        <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as SortOrder)} className="riff-themed-select rounded-lg border border-riff-outline bg-riff-surface-low px-2.5 py-2 text-xs text-riff-text outline-none focus:border-riff-accent">
+                            <option className="bg-riff-surface-2 text-riff-text">Newest first</option>
+                            <option className="bg-riff-surface-2 text-riff-text">Oldest first</option>
                         </select>
                     </label>
                 </div>

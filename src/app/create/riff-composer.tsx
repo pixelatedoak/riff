@@ -31,33 +31,59 @@ type CanvasLayer =
     | (LayerPosition & { type: 'text'; text: string; style: 'plain' | 'label' })
 type PendingMedia = { id: string; file: File; previewUrl: string; mediaFilter: RiffMediaFilter; layers: CanvasLayer[]; giphyId: string | null; giphyPageUrl: string | null }
 
-const kindOptions: { kind: RiffKind; label: string; detail: string; path: string }[] = [
-    { kind: 'riff', label: 'Riff', detail: 'Ask a question or set a scene. People branch off with their own takes.', path: 'One thought → many branches' },
-    { kind: 'black', label: 'Black Riff', detail: 'Share a finished thought or photo. Standalone, not private.', path: 'One post → stands on its own' },
+const kindOptions: { kind: RiffKind; label: string; detail: string }[] = [
+    { kind: 'riff', label: 'Conversation', detail: 'People can branch off your post.' },
+    { kind: 'black', label: 'Standalone post', detail: 'Share it without branches.' },
 ]
 const riffStarters = [
     { label: 'A tiny door', prompt: 'A tiny door appears in your kitchen wall. Where does it lead?' },
     { label: 'A local change', prompt: 'You can change one small thing about your neighborhood for a week. What do you change?' },
     { label: 'A future note', prompt: 'A note arrives from you ten years in the future. What does it warn you about?' },
 ]
+type RiffGameMode = 'story-chain' | 'plot-twist' | 'defend-this-take' | 'explain-it-badly' | 'caption-this' | 'puzzle'
+const riffGameModes: { id: RiffGameMode; emoji: string; label: string; detail: string; rules: string; starter: string }[] = [
+    { id: 'story-chain', emoji: '📖', label: 'Story Chain', detail: 'Build a story one sentence at a time.', rules: 'Add exactly one sentence per branch. Branch from the latest line to keep the story going.', starter: 'A tiny door appears in the back of the fridge. What comes through?' },
+    { id: 'plot-twist', emoji: '🌀', label: 'Plot Twist', detail: 'Take a scene somewhere unexpected.', rules: 'Add an unexpected twist to the scene. Branch off another twist to escalate it.', starter: 'The party is going perfectly—until the cake starts talking. What does it say?' },
+    { id: 'defend-this-take', emoji: '⚖️', label: 'Defend This Take', detail: 'Make the case for a silly opinion.', rules: 'Make your best friendly case for the take. Branch with a counterargument, not a personal attack.', starter: 'A hot dog is a sandwich. Make the case.' },
+    { id: 'explain-it-badly', emoji: '🕵️', label: 'Explain It Badly', detail: 'Describe it terribly; let others guess.', rules: 'Describe a movie, song, or thing badly without naming it. Others can guess in branches.', starter: 'Describe a movie you love in the most misleading way possible.' },
+    { id: 'caption-this', emoji: '📸', label: 'Caption This', detail: 'Post an image and riff on its caption.', rules: 'Attach an image or GIF, then add a funny caption. Keep it kind; others can branch with theirs.', starter: 'My caption: ' },
+    { id: 'puzzle', emoji: '🧩', label: 'Puzzle / Riddle', detail: 'Set a brain-teaser and invite guesses.', rules: 'Post a riddle or puzzle. Let people guess in branches, then reveal your answer in a branch.', starter: 'I have cities but no houses, forests but no trees, and rivers but no water. What am I?' },
+]
 const maxFiles = 5
 const maxFileSize = 50 * 1024 * 1024
 const editablePhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const optimizedPhotoTypes = new Set(['image/jpeg', 'image/webp'])
+const maxPhotoDimension = 2560
+const minPhotoSizeToOptimize = 512 * 1024
+
+function getErrorMessage(error: unknown) {
+    if (error instanceof Error) return error.message
+    if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') return error.message
+    if (typeof error === 'string') return error
+    return ''
+}
 
 async function renderPhotoEdits(item: PendingMedia) {
     const canEdit = editablePhotoTypes.has(item.file.type)
-    if (!canEdit || (item.mediaFilter === 'none' && item.layers.length === 0)) return item.file
+    const hasEdits = item.mediaFilter !== 'none' || item.layers.length > 0
+    const shouldOptimize = optimizedPhotoTypes.has(item.file.type) && item.file.size >= minPhotoSizeToOptimize
+    if (!canEdit || (!hasEdits && !shouldOptimize)) return item.file
+    if (typeof createImageBitmap === 'undefined') {
+        if (hasEdits) throw new Error('Photo editing is not supported in this browser.')
+        return item.file
+    }
 
     const bitmap = await createImageBitmap(item.file)
     try {
         const canvas = document.createElement('canvas')
-        canvas.width = bitmap.width
-        canvas.height = bitmap.height
+        const scale = Math.min(1, maxPhotoDimension / Math.max(bitmap.width, bitmap.height))
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale))
         const context = canvas.getContext('2d')
-        if (!context) throw new Error('This browser could not edit the selected image.')
+        if (!context) throw new Error('This browser could not prepare the selected image.')
         const filter = RIFF_MEDIA_FILTERS.find((option) => option.id === item.mediaFilter)?.css ?? 'none'
         context.filter = filter
-        context.drawImage(bitmap, 0, 0)
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
         context.filter = 'none'
 
         for (const layer of item.layers) {
@@ -66,8 +92,19 @@ async function renderPhotoEdits(item: PendingMedia) {
             else drawTextLayer(context, layer, canvas.width, canvas.height)
         }
 
-        const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Could not export this edited image.')), item.file.type, 0.92))
-        return new File([blob], item.file.name, { type: blob.type || item.file.type, lastModified: item.file.lastModified })
+        const outputType = item.file.type === 'image/png' ? 'image/png' : 'image/webp'
+        const quality = outputType === 'image/webp' ? 0.9 : undefined
+        const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+            (result) => result ? resolve(result) : reject(new Error('Could not optimize this image.')),
+            outputType,
+            quality,
+        ))
+        if (!hasEdits && blob.size >= item.file.size) return item.file
+
+        const type = blob.type || outputType
+        const extension = type === 'image/webp' ? '.webp' : type === 'image/png' ? '.png' : '.jpg'
+        const name = item.file.name.replace(/\.[^.]+$/, '') + extension
+        return new File([blob], name, { type, lastModified: item.file.lastModified })
     } finally {
         bitmap.close()
     }
@@ -363,6 +400,8 @@ function MediaStudio({ userId, files, selectedId, onSelect, onUpdate, onRemove, 
 
 export function RiffComposer({ authorId, parent }: { authorId: string; parent: ParentRiff | null }) {
     const [kind, setKind] = useState<RiffKind>('riff')
+    const [gameMode, setGameMode] = useState<RiffGameMode | null>(null)
+    const [gamePickerOpen, setGamePickerOpen] = useState(false)
     const [content, setContent] = useState('')
     const [error, setError] = useState('')
     const [saving, setSaving] = useState(false)
@@ -373,7 +412,22 @@ export function RiffComposer({ authorId, parent }: { authorId: string; parent: P
     const objectUrls = useRef(new Set<string>())
     const router = useRouter()
     const supabase = createClient()
-    const remaining = 1000 - content.length
+    const selectedGame = riffGameModes.find((game) => game.id === gameMode)
+    const gamePrefix = selectedGame ? `${selectedGame.emoji} **${selectedGame.label}**\n\n${selectedGame.rules}\n\n` : ''
+    const previewContent = `${gamePrefix}${content}`
+    const remaining = 1000 - previewContent.length
+    const editorLabel = parent ? 'Your branch' : kind === 'black' ? 'Your post' : selectedGame?.id === 'puzzle' ? 'Your puzzle' : selectedGame?.id === 'caption-this' ? 'Your caption' : 'Your opening'
+    const editorPlaceholder = parent
+        ? 'Add your take in a new direction…'
+        : selectedGame?.id === 'puzzle'
+            ? 'Write a riddle or puzzle for people to solve…'
+            : selectedGame?.id === 'caption-this'
+                ? 'Write a funny caption for your image…'
+                : selectedGame
+                    ? 'Write an opening prompt for the game…'
+                    : kind === 'black'
+                        ? 'Write what you would like to share…'
+                        : 'Ask a question, share a thought, or set a scene…'
 
     useEffect(() => () => {
         for (const url of objectUrls.current) URL.revokeObjectURL(url)
@@ -441,17 +495,39 @@ export function RiffComposer({ authorId, parent }: { authorId: string; parent: P
         requestAnimationFrame(() => document.getElementById('riff-content')?.focus())
     }
 
+    function selectGame(game: typeof riffGameModes[number]) {
+        const previousGame = riffGameModes.find((item) => item.id === gameMode)
+        setGameMode(game.id)
+        setGamePickerOpen(false)
+        setContent((current) => !current.trim() || current === previousGame?.starter ? game.starter : current)
+    }
+
+    function clearGame() {
+        setGameMode(null)
+        setGamePickerOpen(false)
+        if (selectedGame) setContent((current) => current === selectedGame.starter ? '' : current)
+    }
+
     async function submitRiff(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
         const text = content.trim()
+        const postContent = `${gamePrefix}${text}`.trim()
         setError('')
 
-        if (!text && files.length === 0) {
+        if (!postContent && files.length === 0) {
             setError('Write something or attach a file before posting.')
             return
         }
-        if (text.length > 1000) {
+        if (selectedGame && !text) {
+            setError('Add a starting prompt for the game before posting.')
+            return
+        }
+        if (postContent.length > 1000) {
             setError('Keep your Riff to 1,000 characters or less.')
+            return
+        }
+        if (selectedGame?.id === 'caption-this' && !files.some((item) => item.giphyId || (item.file.type.startsWith('image/') && item.file.type !== 'image/svg+xml'))) {
+            setError('Caption This needs an image or GIF. Attach one to play.')
             return
         }
 
@@ -468,7 +544,7 @@ export function RiffComposer({ authorId, parent }: { authorId: string; parent: P
                 const preparedFile = await renderPhotoEdits(item)
                 if (preparedFile.size > maxFileSize) throw new Error('An edited image is larger than 50 MB. Choose a lighter look or a smaller image.')
                 setUploadStatus(`Uploading ${index + 1} of ${files.length}`)
-                const safeName = item.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-180) || 'file'
+                const safeName = preparedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-180) || 'file'
                 const path = `${authorId}/${id}/${crypto.randomUUID()}-${safeName}`
                 const { error: uploadError } = await supabase.storage.from('riff-files').upload(path, preparedFile, {
                     contentType: preparedFile.type || 'application/octet-stream',
@@ -485,7 +561,7 @@ export function RiffComposer({ authorId, parent }: { authorId: string; parent: P
                 author_id: authorId,
                 parent_riff_id: parent?.id ?? null,
                 kind: parent ? 'riff' : kind,
-                content: text,
+                content: postContent,
             })
 
             if (insertError) {
@@ -521,68 +597,104 @@ export function RiffComposer({ authorId, parent }: { authorId: string; parent: P
         } catch (caught) {
             const storedPaths = uploaded.filter((file) => !file.external).map((file) => file.path)
             if (storedPaths.length) await supabase.storage.from('riff-files').remove(storedPaths)
-            setError(caught instanceof Error ? `Could not post your Riff: ${caught.message}` : 'Could not post your Riff. Check your connection and try again.')
+            const message = getErrorMessage(caught)
+            setError(message
+                ? `Could not post your Riff: ${message}`
+                : 'Could not post your Riff. Check your connection and try again.')
             setSaving(false)
             setUploadStatus('')
         }
     }
 
     return (
-        <form onSubmit={submitRiff} className="mx-auto w-full max-w-4xl space-y-6">
+        <form onSubmit={submitRiff} className="mx-auto w-full max-w-3xl space-y-6">
             <div className="space-y-6">
-                {parent ? <div className="border-l-2 border-riff-accent/40 pl-4">
+                {parent && <div className="border-l-2 border-riff-accent/40 pl-4">
                     <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-riff-muted"><Icon name="branch" size={14} />Replying to {parent.author_name}</div>
                     {parent.content && <RiffContent content={parent.content} className="line-clamp-3 text-sm" />}
-                </div> : <fieldset>
-                    <legend className="mb-3 text-sm font-semibold text-riff-text">What are you sharing?</legend>
-                    <div role="group" aria-label="Choose a post type" className="grid gap-3 sm:grid-cols-2">
-                        {kindOptions.map((option) => <button key={option.kind} type="button" aria-pressed={kind === option.kind} onClick={() => setKind(option.kind)} className={`rounded-2xl border p-4 text-left transition ${kind === option.kind ? 'border-riff-accent/50 bg-riff-accent/[0.07] ring-1 ring-riff-accent/20' : 'border-riff-outline bg-riff-surface-low/60 hover:border-riff-muted hover:bg-riff-surface-2'}`}>
-                            <span className="flex items-center justify-between gap-3">
-                                <span className="flex items-center gap-2.5">
-                                    <span className={`flex size-9 items-center justify-center rounded-xl ${option.kind === 'riff' ? 'bg-riff-accent/10 text-riff-accent-soft' : 'bg-riff-surface-3 text-riff-muted'}`}><Icon name={option.kind === 'riff' ? 'branch' : 'file'} size={17} /></span>
-                                    <span>
-                                        <span className="block text-sm font-semibold text-riff-text">{option.label}</span>
-                                        <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-riff-faint">{option.kind === 'riff' ? 'Branching thread' : 'Standalone post'}</span>
-                                    </span>
-                                </span>
-                                {kind === option.kind && <Icon name="check" size={17} className="shrink-0 text-riff-accent-soft" />}
-                            </span>
-                            <span className="mt-3 block text-xs leading-5 text-riff-muted">{option.detail}</span>
-                            <span className="mt-3 block border-t border-riff-outline pt-2.5 text-[11px] font-medium text-riff-faint">{option.path}</span>
+                </div>}
+
+                {!parent && <fieldset>
+                    <legend className="mb-2 text-xs font-medium text-riff-muted">Post type</legend>
+                    <div role="group" aria-label="Choose a post type" className="flex flex-wrap gap-2">
+                        {kindOptions.map((option) => <button key={option.kind} type="button" aria-pressed={kind === option.kind} onClick={() => {
+                            setKind(option.kind)
+                            if (option.kind === 'black') clearGame()
+                        }} className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition ${kind === option.kind ? 'border-riff-accent/50 bg-riff-accent/[0.07] text-riff-accent-soft' : 'border-riff-outline bg-riff-surface text-riff-muted hover:bg-riff-surface-2'}`}>
+                            <Icon name={option.kind === 'riff' ? 'branch' : 'file'} size={14} />
+                            {option.label}
                         </button>)}
                     </div>
                 </fieldset>}
 
-                {!parent && kind === 'riff' && !content.trim() && <section aria-label="Riff starter ideas" className="rounded-2xl border border-riff-outline bg-riff-surface-low/55 p-4">
-                    <div>
-                        <h2 className="text-sm font-semibold text-riff-text">Make room for different answers</h2>
-                        <p className="mt-1 text-xs leading-5 text-riff-muted">Ask a question. Set a scene. Offer a dilemma.</p>
+                <article className="overflow-hidden rounded-2xl border border-riff-outline bg-riff-surface p-4 shadow-sm sm:p-5">
+                    <header className="flex items-center gap-2.5">
+                        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border border-riff-outline bg-riff-surface-3 text-xs font-semibold text-riff-accent">Y</span>
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-riff-text">You</p>
+                            <p className="text-xs text-riff-muted">Just now · Draft</p>
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-riff-outline bg-riff-surface-low px-2.5 py-1 text-[11px] font-medium text-riff-muted">
+                            <Icon name={parent || kind === 'riff' ? 'branch' : 'file'} size={12} />
+                            {parent ? 'Branch' : kind === 'black' ? 'Standalone' : selectedGame?.label ?? 'Riff'}
+                        </span>
+                    </header>
+                    {selectedGame && <div className="mt-4 rounded-xl border border-riff-accent/20 bg-riff-accent/[0.05] px-3.5 py-3">
+                        <p className="text-xs font-semibold text-riff-accent-soft">{selectedGame.emoji} {selectedGame.label}</p>
+                        <p className="mt-1 text-xs leading-5 text-riff-muted">{selectedGame.rules}</p>
+                    </div>}
+                    <div className="mt-3">
+                        <MarkdownEditor compact id="riff-content" value={content} onChange={setContent} maxLength={1000 - gamePrefix.length} label={editorLabel} rows={5} placeholder={editorPlaceholder} />
                     </div>
-                    <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                        {riffStarters.map((starter) => <button key={starter.label} type="button" aria-label={`Use starter: ${starter.prompt}`} onClick={() => insertStarter(starter.prompt)} className="rounded-xl border border-riff-outline bg-riff-surface px-3 py-2.5 text-left text-xs font-medium text-riff-text transition hover:border-riff-accent/40 hover:bg-riff-surface-2">
-                            <span className="block text-riff-accent-soft">{starter.label}</span>
-                            <span className="mt-1 block leading-5 text-riff-muted">{starter.prompt}</span>
-                        </button>)}
-                    </div>
+                    <section aria-labelledby="attachments-title" onDragEnter={(event) => { event.preventDefault(); setDraggingFiles(true) }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false) }} onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); addFiles(Array.from(event.dataTransfer.files)) }} className={`mt-3 border-t border-riff-outline pt-3 transition ${draggingFiles ? 'rounded-xl bg-riff-accent/[0.06] p-3 ring-1 ring-riff-accent/50' : ''}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="min-w-0"><h2 id="attachments-title" className="text-sm font-medium text-riff-text">Add to your post <span className="ml-1 text-xs font-normal text-riff-faint">{files.length}/{maxFiles}</span></h2><p className="mt-0.5 text-xs text-riff-muted">Photos, video, or any file · up to 50 MB each</p></div>
+                            <div className="flex shrink-0 items-center gap-2"><label htmlFor="riff-files" className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-riff-outline px-3.5 text-xs font-semibold text-riff-text transition hover:bg-riff-surface-2 ${files.length >= maxFiles || saving ? 'pointer-events-none opacity-45' : ''}`}><Icon name="plus" size={14} />Choose files</label><GifPicker apiKey={process.env.NEXT_PUBLIC_GIPHY_API_KEY} keyName="NEXT_PUBLIC_GIPHY_API_KEY" disabled={saving || files.length >= maxFiles} onAddGif={addGiphyGif} /></div>
+                            <input id="riff-files" type="file" accept={selectedGame?.id === 'caption-this' ? 'image/*' : undefined} multiple disabled={saving || files.length >= maxFiles} onChange={(event) => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = '' }} className="sr-only" />
+                        </div>
+                        {files.length > 0 && <div className="mt-3"><MediaStudio userId={authorId} files={files} selectedId={selectedMediaId} onSelect={setSelectedMediaId} onUpdate={updateFile} onRemove={removeFile} onMove={moveFile} /></div>}
+                    </section>
+                </article>
+
+                {!parent && kind === 'riff' && !selectedGame && !content.trim() && <section aria-label="Riff starter ideas" className="flex flex-wrap items-center gap-2">
+                    <span className="mr-1 text-xs text-riff-muted">Need an idea?</span>
+                    {riffStarters.map((starter) => <button key={starter.label} type="button" title={starter.prompt} onClick={() => insertStarter(starter.prompt)} className="rounded-full border border-riff-outline bg-riff-surface px-3 py-1.5 text-xs font-medium text-riff-text transition hover:border-riff-accent/40 hover:bg-riff-surface-2">{starter.label}</button>)}
                 </section>}
 
-                <MarkdownEditor compact id="riff-content" value={content} onChange={setContent} rows={5} placeholder={parent ? 'Add your take in a new direction…' : kind === 'black' ? 'Share a complete thought, story, moment, or caption…' : 'Set a scene, ask a question, or offer a dilemma…'} />
-
-                <section aria-labelledby="attachments-title" onDragEnter={(event) => { event.preventDefault(); setDraggingFiles(true) }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false) }} onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); addFiles(Array.from(event.dataTransfer.files)) }} className={`space-y-3 transition ${draggingFiles ? 'rounded-2xl bg-riff-accent/[0.06] p-3 ring-1 ring-riff-accent/50' : ''}`}>
-                    <div className="flex items-center justify-between gap-3 border-t border-riff-outline py-3">
-                        <div className="min-w-0"><h2 id="attachments-title" className="text-sm font-medium text-riff-text">Add media <span className="ml-1 text-xs font-normal text-riff-faint">{files.length}/{maxFiles}</span></h2><p className="mt-0.5 text-xs text-riff-muted">Photos, video, or any file · up to 50 MB each</p></div>
-                        <div className="flex shrink-0 items-center gap-2"><label htmlFor="riff-files" className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-riff-outline px-3.5 text-xs font-semibold text-riff-text transition hover:bg-riff-surface-2 ${files.length >= maxFiles || saving ? 'pointer-events-none opacity-45' : ''}`}><Icon name="plus" size={14} />Choose files</label><GifPicker apiKey={process.env.NEXT_PUBLIC_GIPHY_API_KEY} keyName="NEXT_PUBLIC_GIPHY_API_KEY" disabled={saving || files.length >= maxFiles} onAddGif={addGiphyGif} /></div>
-                        <input id="riff-files" type="file" multiple disabled={saving || files.length >= maxFiles} onChange={(event) => { addFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = '' }} className="sr-only" />
-                    </div>
-                    {files.length > 0 ? <MediaStudio userId={authorId} files={files} selectedId={selectedMediaId} onSelect={setSelectedMediaId} onUpdate={updateFile} onRemove={removeFile} onMove={moveFile} /> : <div className={`flex min-h-20 items-center gap-3 rounded-xl px-4 py-3 transition ${draggingFiles ? 'bg-riff-accent/[0.08]' : 'bg-riff-surface-low/60'}`}><span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-riff-surface-2 text-riff-muted"><Icon name="upload" size={16} /></span><span className="text-sm text-riff-muted">{draggingFiles ? 'Drop to attach' : 'Or drag files here'}</span><span className="ml-auto hidden text-xs text-riff-faint sm:inline">Files are visible to people who can see your post.</span></div>}
-                </section>
+                {!parent && kind === 'riff' && <section aria-label="Make this Riff a game" className="rounded-2xl border border-riff-outline bg-riff-surface-low/55 p-3.5">
+                    {selectedGame ? <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-riff-text"><span aria-hidden="true" className="mr-1.5">{selectedGame.emoji}</span>{selectedGame.label}</p>
+                            <p className="mt-1 text-xs leading-5 text-riff-muted">Game instructions are shown on your draft card.</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                            <button type="button" aria-expanded={gamePickerOpen} onClick={() => setGamePickerOpen((open) => !open)} className="rounded-full border border-riff-outline px-3 py-1.5 text-xs font-medium text-riff-text transition hover:bg-riff-surface-2">{gamePickerOpen ? 'Close' : 'Change'}</button>
+                            <button type="button" onClick={clearGame} className="rounded-full px-3 py-1.5 text-xs font-medium text-riff-muted transition hover:bg-riff-surface-2 hover:text-riff-text">Remove</button>
+                        </div>
+                    </div> : <button type="button" aria-expanded={gamePickerOpen} onClick={() => setGamePickerOpen((open) => !open)} className="flex w-full items-center justify-between gap-3 text-left">
+                        <span className="flex min-w-0 items-center gap-3">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-riff-accent/10 text-lg" aria-hidden="true">🎮</span>
+                            <span><span className="block text-sm font-semibold text-riff-text">Make it a game</span><span className="mt-0.5 block text-xs text-riff-muted">Try a story, challenge, caption, or puzzle.</span></span>
+                        </span>
+                        <Icon name={gamePickerOpen ? 'close' : 'plus'} size={17} className="shrink-0 text-riff-muted" />
+                    </button>}
+                    {gamePickerOpen && <div role="group" aria-label="Choose a game format" className="mt-3 grid gap-2 border-t border-riff-outline pt-3 sm:grid-cols-2">
+                        {riffGameModes.map((game) => <button key={game.id} type="button" aria-pressed={gameMode === game.id} onClick={() => selectGame(game)} className={`rounded-xl border px-3 py-2.5 text-left transition ${gameMode === game.id ? 'border-riff-accent/50 bg-riff-accent/[0.07]' : 'border-riff-outline bg-riff-surface hover:border-riff-accent/40 hover:bg-riff-surface-2'}`}>
+                            <span className="flex items-center justify-between gap-2">
+                                <span className="flex items-center gap-2 text-sm font-semibold text-riff-text"><span aria-hidden="true">{game.emoji}</span>{game.label}</span>
+                                {gameMode === game.id && <Icon name="check" size={15} className="text-riff-accent-soft" />}
+                            </span>
+                            <span className="mt-1 block text-xs leading-5 text-riff-muted">{game.detail}</span>
+                        </button>)}
+                    </div>}
+                </section>}
 
                 {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/[0.07] px-3.5 py-2.5 text-sm text-red-200">{error}</p>}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-riff-outline pt-4">
-                    <div className="min-w-0">{uploadStatus ? <p role="status" className="flex items-center gap-2 text-sm text-riff-muted">{uploadStatus.replace(/…$/, '')}<LoadingDots inline /></p> : <p className="text-xs text-riff-faint">{parent ? 'Your branch joins the original Riff.' : kind === 'riff' ? 'Others can branch off this thought.' : 'Standalone, not private.'}</p>}</div>
+                    <div className="min-w-0">{uploadStatus ? <p role="status" className="flex items-center gap-2 text-sm text-riff-muted">{uploadStatus.replace(/…$/, '')}<LoadingDots inline /></p> : <p className="text-xs text-riff-faint">{parent ? 'Your branch joins the original Riff.' : kind === 'riff' ? 'People can branch off your post.' : 'Standalone post; no branches.'}</p>}</div>
                     <Button type="submit" disabled={saving || remaining < 0} className="min-h-11 rounded-full px-5">
-                        {saving ? <>Posting <LoadingDots inline /></> : parent ? 'Add branch' : kind === 'riff' ? 'Start a Riff' : 'Share Black Riff'}
+                        {saving ? <>Posting <LoadingDots inline /></> : parent ? 'Add branch' : kind === 'riff' ? 'Start conversation' : 'Share standalone post'}
                         {!saving && <Icon name="arrow-up-right" size={16} />}
                     </Button>
                 </div>

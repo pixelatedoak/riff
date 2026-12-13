@@ -196,6 +196,16 @@ select {
     font-size: inherit;
 }
 
+.riff-themed-select option {
+    background-color: var(--riff-surface-2);
+    color: var(--riff-text);
+}
+
+.riff-themed-select option:checked {
+    background-color: var(--riff-accent);
+    color: var(--riff-accent-ink);
+}
+
 @media (max-width: 639px) {
     body::before {
         filter: none;

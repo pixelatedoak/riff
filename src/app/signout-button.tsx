@@ -37,11 +37,11 @@ export function SignOutButton() {
                 type="button"
                 onClick={signOut}
                 disabled={loading}
-                className="rounded-lg border border-white/10 px-3 py-2 text-sm font-medium text-zinc-300 transition hover:bg-white/5 hover:text-white disabled:cursor-wait disabled:opacity-50"
+                className="rounded-lg border border-riff-outline px-3 py-2 text-sm font-medium text-riff-muted transition hover:bg-riff-surface-2 hover:text-riff-text disabled:cursor-wait disabled:opacity-50"
             >
                 {loading ? <>Signing out <LoadingDots inline /></> : 'Sign out'}
             </button>
-            {error && <p role="alert" className="absolute bottom-full right-0 mb-2 w-52 rounded-lg border border-red-400/20 bg-[#19191e] p-2 text-xs text-red-300 shadow-lg">{error}</p>}
+            {error && <p role="alert" className="absolute bottom-full right-0 mb-2 w-52 rounded-lg border border-rose-300/20 bg-riff-surface-2 p-2 text-xs text-rose-200 shadow-lg">{error}</p>}
         </div>
     )
 }

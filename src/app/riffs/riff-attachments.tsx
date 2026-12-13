@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import type { RiffAttachment } from '@/lib/riffs/types'
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
@@ -15,26 +16,46 @@ function readableSize(bytes: number) {
 }
 
 function DownloadLink({ file }: { file: RiffAttachment }) {
-    if (file.mime_type === 'application/x-giphy') return <a href={file.public_url} target="_blank" rel="noreferrer" className="shrink-0 rounded-lg border border-riff-outline px-2.5 py-2 text-xs font-medium text-riff-accent hover:bg-riff-surface-2">Open on GIPHY</a>
+    const isGiphy = file.mime_type === 'application/x-giphy'
     if (!file.public_url) return null
-    const url = `${file.public_url}${file.public_url.includes('?') ? '&' : '?'}download=${encodeURIComponent(file.filename)}`
-    return <a href={url} className="shrink-0 rounded-lg border border-riff-outline px-2.5 py-2 text-xs font-medium text-riff-accent hover:bg-riff-surface-2">Download</a>
+    const url = isGiphy
+        ? file.public_url
+        : `${file.public_url}${file.public_url.includes('?') ? '&' : '?'}download=${encodeURIComponent(file.filename)}`
+    return <DropdownMenu.Item asChild>
+        <a
+            href={url}
+            target={isGiphy ? '_blank' : undefined}
+            rel={isGiphy ? 'noreferrer' : undefined}
+            className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-sm text-riff-text outline-none transition data-[highlighted]:bg-riff-surface-3"
+        >{isGiphy ? 'Open on GIPHY' : 'Download'}</a>
+    </DropdownMenu.Item>
 }
 
-function FileDetails({ file, actions }: { file: RiffAttachment; actions?: React.ReactNode }) {
+function FileDetails({ file, actions, compact = false }: { file: RiffAttachment; actions?: React.ReactNode; compact?: boolean }) {
     const isGiphy = file.mime_type === 'application/x-giphy'
-    return <div className="flex items-center gap-3 px-3.5 py-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-riff-surface-2 text-riff-accent" aria-hidden="true"><Icon name={file.mime_type.startsWith('image/') || isGiphy ? 'image' : 'file'} /></div>
+    return <div className={`flex items-center gap-3 ${compact ? 'border-t border-riff-outline px-3 py-1' : 'px-3.5 py-3'}`}>
+        {!compact && <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-riff-surface-2 text-riff-accent" aria-hidden="true"><Icon name={file.mime_type.startsWith('image/') || isGiphy ? 'image' : 'file'} /></div>}
         <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-riff-text">{file.filename}</p>
-            <p className="mt-0.5 text-[11px] text-riff-muted">{isGiphy ? 'GIF · hosted by GIPHY' : `${file.mime_type || 'Unknown type'} · ${readableSize(file.byte_size)}`}</p>
+            <p className={compact ? 'truncate text-xs text-riff-faint' : 'truncate text-sm font-medium text-riff-text'}>{file.filename}</p>
+            {!compact && <p className="mt-0.5 text-[11px] text-riff-muted">{isGiphy ? 'GIF · hosted by GIPHY' : `${file.mime_type || 'Unknown type'} · ${readableSize(file.byte_size)}`}</p>}
         </div>
         {actions}
-        <DownloadLink file={file} />
+        {file.public_url && <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+                <button type="button" aria-label={`More options for ${file.filename}`} className={`inline-flex shrink-0 items-center justify-center rounded-lg text-riff-muted transition hover:bg-riff-surface-2 hover:text-riff-text focus-visible:outline-2 focus-visible:outline-riff-accent ${compact ? 'size-7' : 'size-9'}`}>
+                    <Icon name="more" size={18} />
+                </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+                <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={8} className="z-[70] min-w-36 rounded-xl border border-riff-outline bg-riff-surface p-1.5 shadow-xl">
+                    <DownloadLink file={file} />
+                </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+        </DropdownMenu.Root>}
     </div>
 }
 
-function MediaCarousel({ files }: { files: RiffAttachment[] }) {
+function MediaCarousel({ files, prioritizeFirst = false }: { files: RiffAttachment[]; prioritizeFirst?: boolean }) {
     const [activeIndex, setActiveIndex] = useState(0)
     const pointerStart = useRef<{ x: number; y: number } | null>(null)
     const file = files[activeIndex]
@@ -69,7 +90,7 @@ function MediaCarousel({ files }: { files: RiffAttachment[] }) {
         >
             {isGiphy && giphyId ? <div className="relative aspect-video w-full bg-black"><iframe key={file.id} src={`https://giphy.com/embed/${encodeURIComponent(giphyId)}`} title="GIF via GIPHY" allow="autoplay; encrypted-media" allowFullScreen loading="lazy" className="absolute inset-0 size-full border-0" /></div> : isVideo ? <video key={file.id} src={file.public_url} controls playsInline preload="metadata" className="block h-auto w-full" /> : <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img key={file.id} src={file.public_url} alt={file.filename} loading="lazy" draggable={false} style={{ filter: getRiffMediaFilter(file.media_filter) }} className="block h-auto w-full" />
+                <img key={file.id} src={file.public_url} alt={file.filename} loading={prioritizeFirst && activeIndex === 0 ? 'eager' : 'lazy'} fetchPriority={prioritizeFirst && activeIndex === 0 ? 'high' : 'auto'} decoding="async" draggable={false} style={{ filter: getRiffMediaFilter(file.media_filter) }} className="block h-auto w-full" />
                 {file.sticker && <span aria-label={`Sticker ${file.sticker}`} className="absolute bottom-4 right-4 select-none text-5xl drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">{file.sticker}</span>}
             </>}
             {files.length > 1 && <>
@@ -82,7 +103,7 @@ function MediaCarousel({ files }: { files: RiffAttachment[] }) {
         {files.length > 1 && <div className="flex items-center justify-center gap-1.5 border-b border-riff-outline px-3 py-2.5" aria-label="Choose media slide">
             {files.map((entry, index) => <button key={entry.id} type="button" aria-label={`Show media ${index + 1}`} aria-current={index === activeIndex ? 'true' : undefined} onClick={() => setActiveIndex(index)} className={`size-1.5 rounded-full transition ${index === activeIndex ? 'bg-riff-accent ring-2 ring-riff-accent/20' : 'bg-riff-muted/50 hover:bg-riff-muted'}`} />)}
         </div>}
-        <FileDetails file={file} />
+        <FileDetails file={file} compact />
     </section>
 }
 
@@ -96,14 +117,14 @@ function OtherAttachment({ file, expanded, toggleExpanded }: { file: RiffAttachm
         {showPreview && type === 'application/pdf' && <iframe src={file.public_url} title={file.filename} sandbox="" className="h-[min(70vh,42rem)] w-full bg-white" />}
         {showPreview && type.startsWith('text/') && type !== 'text/html' && <iframe src={file.public_url} title={file.filename} sandbox="" className="h-64 w-full bg-white" />}
         {type === 'text/html' && expanded && <iframe src={file.public_url} title={file.filename} sandbox="" className="h-72 w-full bg-white" />}
-        <FileDetails file={file} actions={<>
+        <FileDetails file={file} compact={showPreview || (type === 'text/html' && expanded)} actions={<>
             {type === 'text/html' && <Button variant="ghost" size="compact" type="button" onClick={toggleExpanded}>{expanded ? 'Hide preview' : 'Preview'}</Button>}
             {(type === 'application/pdf' || type === 'image/svg+xml') && <a href={file.public_url} target="_blank" rel="noreferrer" className="rounded-lg px-2.5 py-2 text-xs text-riff-muted hover:bg-riff-surface-2 hover:text-riff-text">Open</a>}
         </>} />
     </section>
 }
 
-export function RiffAttachments({ attachments }: { attachments: RiffAttachment[] }) {
+export function RiffAttachments({ attachments, prioritizeFirst = false }: { attachments: RiffAttachment[]; prioritizeFirst?: boolean }) {
     const [expanded, setExpanded] = useState<Record<string, boolean>>({})
     const [signedResult, setSignedResult] = useState<{ key: string; urls: Record<string, string> } | null>(null)
     const [signingFailure, setSigningFailure] = useState<{ key: string; message: string } | null>(null)
@@ -168,7 +189,7 @@ export function RiffAttachments({ attachments }: { attachments: RiffAttachment[]
     const otherFiles = ordered.filter((file) => !slides.includes(file))
 
     return <div ref={mediaContainerRef} className="mt-4 space-y-3">
-        {slides.length > 0 && <MediaCarousel files={slides} />}
+        {slides.length > 0 && <MediaCarousel files={slides} prioritizeFirst={prioritizeFirst} />}
         {otherFiles.map((file) => <OtherAttachment key={file.id} file={file} expanded={Boolean(expanded[file.id])} toggleExpanded={() => setExpanded((current) => ({ ...current, [file.id]: !current[file.id] }))} />)}
     </div>
 }

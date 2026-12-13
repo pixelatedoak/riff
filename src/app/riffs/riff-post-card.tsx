@@ -9,12 +9,13 @@ import { Icon } from '@/components/icon'
 import { Badge } from '@/components/ui/badge'
 import { RiffContent } from '@/components/riff-content'
 
-export function RiffPostBody({ post, author, branchCount, compact, attachments, showFollow = true, showOriginalQuote = true, showBranchInvite = true }: {
+export function RiffPostBody({ post, author, branchCount, compact, attachments, prioritizeMedia = false, showFollow = true, showOriginalQuote = true, showBranchInvite = true }: {
     post: RiffRecord
     author?: RiffAuthor
     branchCount: number
     compact: boolean
     attachments: RiffAttachment[]
+    prioritizeMedia?: boolean
     showFollow?: boolean
     showOriginalQuote?: boolean
     showBranchInvite?: boolean
@@ -46,7 +47,7 @@ export function RiffPostBody({ post, author, branchCount, compact, attachments, 
 
             {showOriginalQuote && post.parent_riff_id && !post.deleted_at && <RiffOriginalQuote parentId={post.parent_riff_id} />}
             {post.deleted_at ? <p className={`mt-4 italic text-zinc-500 ${compact ? 'text-sm leading-6' : 'text-[15px] leading-7'}`}>This Riff was deleted.</p> : <RiffContent content={post.content} className={compact ? 'mt-2 text-sm' : 'mt-4 text-[15px]'} />}
-            {!post.deleted_at && <RiffAttachments attachments={attachments} />}
+            {!post.deleted_at && <RiffAttachments attachments={attachments} prioritizeFirst={prioritizeMedia} />}
             {showBranchInvite && !post.deleted_at && post.kind === 'riff' && post.allow_branches !== false && <Link href={`/create?parent=${post.id}`} prefetch={false} aria-label="Add a branch" title="Add a branch to this Riff" className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-full border border-riff-accent/25 bg-riff-accent/[0.06] px-3.5 text-xs font-medium text-riff-accent-soft transition hover:border-riff-accent/45 hover:bg-riff-accent/[0.1]">
                 <Icon name="branch" size={14} />Branch
             </Link>}
@@ -55,18 +56,19 @@ export function RiffPostBody({ post, author, branchCount, compact, attachments, 
     )
 }
 
-export function RiffPostCard({ post, author, branchCount, compact, attachments, className, children }: {
+export function RiffPostCard({ post, author, branchCount, compact, attachments, prioritizeMedia = false, className, children }: {
     post: RiffRecord
     author?: RiffAuthor
     branchCount: number
     compact: boolean
     attachments: RiffAttachment[]
+    prioritizeMedia?: boolean
     className: string
     children?: ReactNode
 }) {
     return <ClickableRiffCard href={`/r/${post.id}`} className={`${className} riff-glass-surface`}>
         <div data-riff-post-content>
-            <RiffPostBody post={post} author={author} branchCount={branchCount} compact={compact} attachments={attachments} />
+            <RiffPostBody post={post} author={author} branchCount={branchCount} compact={compact} attachments={attachments} prioritizeMedia={prioritizeMedia} />
             {children}
         </div>
     </ClickableRiffCard>
